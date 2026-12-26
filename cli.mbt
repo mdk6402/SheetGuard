@@ -8,7 +8,7 @@ extern "js" fn fail_cli(message : String) -> Unit =
 
 ///|
 fn usage() -> String {
-  "用法：moon run . -- check <历史.csv> <当前.csv> [--key SKU] [--price 标价_元] [--limit 20]"
+  "用法：moon run . -- check <历史.csv> <当前.csv> [--key SKU] [--price 标价_元] [--limit 20] [--format text|json]"
 }
 
 ///|
@@ -16,10 +16,12 @@ struct Options {
   key : String
   price : String
   limit : Int32
+  json : Bool
 }
 
 ///|
 fn options(flags : ArrayView[String]) -> Options raise InputError {
+  let mut format = None
   let mut limit = None
   let mut key = None
   let mut price = None
@@ -28,6 +30,9 @@ fn options(flags : ArrayView[String]) -> Options raise InputError {
       raise Invalid(usage())
     }
     match flags[i] {
+      "--format" if format is None &&
+        (flags[i + 1] == "text" || flags[i + 1] == "json") =>
+        format = Some(flags[i + 1])
       "--limit" if limit is None => {
         let mut n = 0
         for c in flags[i + 1] {
@@ -51,7 +56,7 @@ fn options(flags : ArrayView[String]) -> Options raise InputError {
   if key == price {
     raise Invalid("主键列与价格列必须不同")
   }
-  { key, price, limit: limit.unwrap_or(20), }
+  { key, price, json: format == Some("json"), limit: limit.unwrap_or(20), }
 }
 
 ///|
@@ -63,7 +68,12 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
       let opts = options(argv[3:])
       let a = load_table(before)
       let b = load_table(after)
-      show_result(after, compare_tables(a, b, opts, before, after), opts.limit)
+      let diff = compare_tables(a, b, opts, before, after)
+      if opts.json {
+        println(report_json(diff, opts.limit).stringify())
+      } else {
+        show_result(after, diff, opts.limit)
+      }
     }
     _ => raise Invalid(usage())
   }

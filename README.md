@@ -23,7 +23,7 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price
 | [real-edit.csv](fixtures/real-edit.csv) | 标价值发生变化，不能仅用排序解释 |
 | [duplicate-key.csv](fixtures/duplicate-key.csv) | 编号重复，停止推断 |
 
-文本报告每类默认显示 20 条明细，`--limit 0` 仅显示摘要，最多可设 10000。省略数量会单独列出。明细可能包含业务信息，请勿直接公开日志。
+添加 `--format json` 可输出机器可读的报告，金额使用两位小数字符串。`status` 区分 `unchanged`、`values_changed`、`permutation` 和 `sorted_permutation`。输入错误写入标准错误流，检查成功返回 0，即使有待复核项。两种报告每类默认显示 20 条明细，`--limit 0` 仅显示摘要，最多可设 10000。省略数量会单独列出。明细可能包含业务信息，请勿直接公开日志。
 
 ## Windows 环境
 

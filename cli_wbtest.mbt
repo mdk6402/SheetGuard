@@ -13,3 +13,22 @@ test "detail limit accepts zero and rejects negative, overflow or duplicate opti
   }
   assert_true(display("x\n\u001b[2J") == "x\\n�[2J")
 }
+
+///|
+test "JSON keeps totals with no individual records" {
+  let opts = options(["--format", "json", "--limit", "0"][:])
+  assert_true(opts.json)
+  let result = compare_tables(
+    load_table("fixtures/baseline.csv"),
+    load_table("fixtures/suspect.csv"),
+    opts,
+    "a",
+    "b",
+  )
+  let text = report_json(result, opts.limit).stringify()
+  assert_true(
+    text.contains("sorted_permutation") &&
+    !text.contains("S01") &&
+    !text.contains("S06"),
+  )
+}
