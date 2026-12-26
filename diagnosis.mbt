@@ -11,7 +11,7 @@ enum Signal {
 
 ///|
 fn index_keys(
-  rows : Array[(String, Int32)],
+  rows : Array[(String, Int64)],
   source : String,
 ) -> Map[String, Int32] raise InputError {
   let index : Map[String, Int32] = Map([])
@@ -32,8 +32,8 @@ fn index_keys(
 
 ///|
 fn align(
-  before : Array[(String, Int32)],
-  after : Array[(String, Int32)],
+  before : Array[(String, Int64)],
+  after : Array[(String, Int64)],
 ) -> Map[String, Int32] raise InputError {
   let old = index_keys(before, "历史表")
   let current = index_keys(after, "当前表")
@@ -54,8 +54,8 @@ fn align(
 
 ///|
 fn diagnose(
-  before : Array[(String, Int32)],
-  after : Array[(String, Int32)],
+  before : Array[(String, Int64)],
+  after : Array[(String, Int64)],
 ) -> Signal {
   let by_id = align(before, after) catch { _ => return InvalidKeys }
   let changed = after.any(row => before[by_id[row.0]].1 != row.1)

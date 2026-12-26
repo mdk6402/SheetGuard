@@ -1,20 +1,20 @@
 ///|
 test "same prices, different owners" {
   let a = [
-    ("S01", 69),
-    ("S02", 35),
-    ("S03", 98),
-    ("S04", 49),
-    ("S05", 88),
-    ("S06", 55),
+    ("S01", 69L),
+    ("S02", 35L),
+    ("S03", 98L),
+    ("S04", 49L),
+    ("S05", 88L),
+    ("S06", 55L),
   ]
   let b = [
-    ("S01", 35),
-    ("S02", 49),
-    ("S03", 55),
-    ("S04", 69),
-    ("S05", 88),
-    ("S06", 98),
+    ("S01", 35L),
+    ("S02", 49L),
+    ("S03", 55L),
+    ("S04", 69L),
+    ("S05", 88L),
+    ("S06", 98L),
   ]
   assert_true(diagnose(a, b) == SortedPermutation)
   assert_true(diagnose(a, a.rev()) == Unchanged)
@@ -22,11 +22,13 @@ test "same prices, different owners" {
 
 ///|
 test "changed price, duplicate keys, repeated prices" {
-  let a = [("X", 9), ("Y", 7), ("Z", 7)]
-  assert_true(diagnose(a, [("X", 7), ("Y", 7), ("Z", 10)]) == ValuesChanged)
-  assert_true(diagnose(a, [("X", 7), ("X", 7), ("Z", 9)]) == InvalidKeys)
-  assert_true(diagnose(a, [("X", 7), ("Y", 7), ("Z", 9)]) == SortedPermutation)
-  assert_true(diagnose(a, [("X", 7), ("Y", 9), ("Z", 7)]) == Permutation)
+  let a = [("X", 9L), ("Y", 7L), ("Z", 7L)]
+  assert_true(diagnose(a, [("X", 7L), ("Y", 7L), ("Z", 10L)]) == ValuesChanged)
+  assert_true(diagnose(a, [("X", 7L), ("X", 7L), ("Z", 9L)]) == InvalidKeys)
+  assert_true(
+    diagnose(a, [("X", 7L), ("Y", 7L), ("Z", 9L)]) == SortedPermutation,
+  )
+  assert_true(diagnose(a, [("X", 7L), ("Y", 9L), ("Z", 7L)]) == Permutation)
 }
 
 ///|
@@ -60,7 +62,7 @@ test "invalid file, missing fields and overflow report input errors" {
     (Some(load_table("fixtures/missing.csv")) catch { _ => None }) is None,
   )
   assert_true((Some(parse_csv("a,b\nx", "input")) catch { _ => None }) is None)
-  let t = parse_csv("SKU,p\n001,2147483648", "input")
+  let t = parse_csv("SKU,p\n001,92233720368547759", "input")
   assert_true((Some(column(t, 1, "input")) catch { _ => None }) is None)
   assert_true((Some(column(t, 2, "input")) catch { _ => None }) is None)
 }
@@ -83,20 +85,20 @@ test "custom headers are matched independently and keys stay textual" {
 
 ///|
 test "reject empty, duplicate, added and missing keys without positional fallback" {
-  let a = [("001", 10), ("1", 20)]
+  let a = [("001", 10L), ("1", 20L)]
   assert_true(diagnose(a, a.rev()) == Unchanged)
   for
     b in [
-      [(" ", 10), ("1", 20)],
-      [("001", 10), ("001", 20)],
-      [("001", 10)],
-      [("001", 10), ("1", 20), ("X", 30)],
+      [(" ", 10L), ("1", 20L)],
+      [("001", 10L), ("001", 20L)],
+      [("001", 10L)],
+      [("001", 10L), ("1", 20L), ("X", 30L)],
     ] {
     assert_true(diagnose(a, b) == InvalidKeys)
     assert_true(diagnose(b, a) == InvalidKeys)
   }
   let error = try {
-    ignore(align(a, [("1", 1), ("1", 2)]))
+    ignore(align(a, [("1", 1L), ("1", 2L)]))
     ""
   } catch {
     Invalid(s) => s

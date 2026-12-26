@@ -1,8 +1,8 @@
 ///|
 fn show_result(
   file : String,
-  base : Array[(String, Int32)],
-  now : Array[(String, Int32)],
+  base : Array[(String, Int64)],
+  now : Array[(String, Int64)],
 ) -> Unit {
   let signal = diagnose(base, now)
   let verdict = match signal {
@@ -18,7 +18,9 @@ fn show_result(
     for old in base {
       for current in now {
         if old.0 == current.0 && old.1 != current.1 {
-          println("  \{old.0}  \{old.1} → \{current.1}")
+          println(
+            "  \{old.0}  \{amount_text(old.1)} → \{amount_text(current.1)}",
+          )
         }
       }
     }
