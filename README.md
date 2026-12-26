@@ -1,0 +1,37 @@
+# SheetGuard
+
+商品价格表按单列排序后，价格总和可能分毫不差，商品却挂上了别人的价格。SheetGuard 根据商品编号比较两份价目表，列出价格归属的变化，帮助运营在发布前判断哪些商品需要复核。
+
+当前为只读的 MoonBit 命令行原型，使用仓库内的合成 CSV 演示。它不会覆盖原表，也不会自动改价。
+
+## 快速体验
+
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download/) 和 Node.js 24，在仓库根目录执行以下命令。默认构建目标是 JavaScript。
+
+```sh
+moon run .
+moon test
+```
+
+[基准表](fixtures/baseline.csv)里，电脑包的价格是 69 元，[待复核表](fixtures/suspect.csv)里却成了 35 元。两份表的标价总和都是 394 元。运行示例可以看到 5 个商品的价格发生变化，以及一处独立的库存修改。
+
+| 对照文件 | 应看到的判断 |
+| --- | --- |
+| [suspect.csv](fixtures/suspect.csv) | S01、S02、S03、S04、S06 的标价归属改变，标价列呈升序 |
+| [whole-rows-sorted.csv](fixtures/whole-rows-sorted.csv) | 整行重新排列，商品和价格依然对应 |
+| [real-edit.csv](fixtures/real-edit.csv) | 标价值发生变化，不能仅用排序解释 |
+| [duplicate-key.csv](fixtures/duplicate-key.csv) | 编号重复，停止推断 |
+
+## 如何判断
+
+1. 按 SKU 对齐两版记录，检查两边的编号是否唯一、集合是否相同。
+2. 对比同一商品的标价。如果归属发生改变，再比较所有价格及各自出现的次数。
+3. 检查新价格列是否升序或降序。刻意调换价格也可能产生相同现象，因此只提示复核。
+
+[diagnosis.mbt](diagnosis.mbt) 实现判定，[io.mbt](io.mbt) 读取样表，[main.mbt](main.mbt) 展示结果。[测试](diagnosis_wbtest.mbt) 覆盖重复价格、主键异常和整行重排。完整示例变化记录见 [expected.json](fixtures/expected.json)。
+
+## 支持范围
+
+当前示例使用固定列、简单逗号分隔、非负整数标价及库存。需要可信的历史版本。尚未支持通用 CSV 引号规则、XLSX、小数金额或自动定位局部排序区间。
+
+后续会优先支持按列名选择字段、精确金额和局部错排定位。修正建议需要保留独立发生的库存及备注修改，并展示逐行预览。

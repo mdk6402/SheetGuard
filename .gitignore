@@ -1,0 +1,16 @@
+# Local instructions and data
+AGENTS.md
+/private/
+.env
+.env.*
+!.env.example
+
+# MoonBit
+_build/
+target/
+.mooncakes/
+.moonagent
+
+# Editor and OS metadata
+.DS_Store
+*.swp
