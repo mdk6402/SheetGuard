@@ -31,7 +31,7 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price
 
 1. 按 SKU 对齐两版记录，编号按文本比较，保留前导零。空白编号、重复编号或增删商品会停止推断，`check` 指出异常所在记录。报告按当前表顺序列出每个改价商品的两版记录号和金额，记录号从表头 1 开始。
 2. 对比同一商品的标价。如果归属发生改变，再比较所有价格及各自出现的次数。
-3. 检查新价格列是否升序或降序。刻意调换价格也可能产生相同现象，因此只提示复核。
+3. 保留当前表顺序，报告升序、降序、非单调或全部相同。只有价格与出现次数均未变、归属改变且当前价格列单调时才提示整列排序迹象。刻意调换价格也可能产生相同现象，因此只提示复核。
 
 [diagnosis.mbt](diagnosis.mbt) 实现判定，[io.mbt](io.mbt) 读取样表，[main.mbt](main.mbt) 展示结果。[测试](diagnosis_wbtest.mbt) 覆盖重复价格、主键异常和整行重排。完整示例变化记录见 [expected.json](fixtures/expected.json)。
 

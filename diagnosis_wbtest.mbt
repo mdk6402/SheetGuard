@@ -121,3 +121,22 @@ test "report follows current order and retains both source positions" {
   assert_true(first.old_value == "8.00" && first.new_value == "4.00")
   assert_true(report.changes[1].sku == "A")
 }
+
+///|
+test "distinguish descending duplicates from changed counts and equal totals" {
+  let a = [("A", 7L), ("B", 9L), ("C", 7L)]
+  let down = analyze(a, [("A", 9L), ("B", 7L), ("C", 7L)])
+  assert_true(
+    down.signal == SortedPermutation &&
+    down.same_multiset &&
+    down.order == "降序",
+  )
+  let counts = analyze(a, [("A", 7L), ("B", 9L), ("C", 9L)])
+  assert_true(counts.signal == ValuesChanged && !counts.same_multiset)
+  assert_true(
+    diagnose([("A", 10L), ("B", 20L)], [("A", 12L), ("B", 18L)]) ==
+    ValuesChanged,
+  )
+  assert_true(analyze(a, a).order == "非单调")
+  assert_true(price_order([("A", 7L), ("B", 7L)]) == "全部相同")
+}

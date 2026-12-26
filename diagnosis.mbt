@@ -65,6 +65,8 @@ struct Change {
 ///|
 struct Report {
   signal : Signal
+  same_multiset : Bool
+  order : String
   total : Int32
   changes : Array[Change]
 }
@@ -88,8 +90,18 @@ fn analyze(
       })
     }
   }
-  let signal = classify(before, after, !changes.is_empty())
-  { signal, total: after.length(), changes, }
+  let same_multiset = same_prices(before, after)
+  let order = price_order(after)
+  let signal : Signal = if changes.is_empty() {
+    Unchanged
+  } else if !same_multiset {
+    ValuesChanged
+  } else if order == "升序" || order == "降序" {
+    SortedPermutation
+  } else {
+    Permutation
+  }
+  { signal, total: after.length(), changes, same_multiset, order, }
 }
 
 ///|
@@ -102,25 +114,44 @@ fn diagnose(
 }
 
 ///|
-fn classify(
+fn same_prices(
   before : Array[(String, Int64)],
   after : Array[(String, Int64)],
-  changed : Bool,
-) -> Signal {
-  if !changed {
-    return Unchanged
+) -> Bool {
+  if before.length() != after.length() {
+    return false
   }
-  let a = before.map(r => r.1)
-  let b = after.map(r => r.1)
-  let original_order = b.iter().collect()
-  a.sort()
-  b.sort()
-  if a != b {
-    return ValuesChanged
+  let counts : Map[Int64, Int32] = Map([])
+  for row in before {
+    counts[row.1] = counts.get(row.1).unwrap_or(0) + 1
   }
-  if original_order == a || original_order == a.rev() {
-    SortedPermutation
+  for row in after {
+    guard counts.get(row.1) is Some(n) && n > 0 else { return false }
+    counts[row.1] = n - 1
+  }
+  true
+}
+
+///|
+fn price_order(rows : Array[(String, Int64)]) -> String {
+  let mut up = false
+  let mut down = false
+  for i = 1; i < rows.length(); i = i + 1 {
+    if rows[i - 1].1 < rows[i].1 {
+      up = true
+    }
+    if rows[i - 1].1 > rows[i].1 {
+      down = true
+    }
+    if up && down {
+      return "非单调"
+    }
+  }
+  if up {
+    "升序"
+  } else if down {
+    "降序"
   } else {
-    Permutation
+    "全部相同"
   }
 }

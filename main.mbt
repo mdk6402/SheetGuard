@@ -11,6 +11,10 @@ fn show_result(file : String, report : Report) -> Unit {
   println(
     "\{file}  \{verdict}（共 \{report.total} 条，价格变化 \{report.changes.length()} 条）",
   )
+  let same = if report.same_multiset { "相同" } else { "不同" }
+  println(
+    "  价格及出现次数：\{same}，当前价格列：\{report.order}",
+  )
   for change in report.changes {
     println(
       "  \{change.sku}  \{change.old_value} → \{change.new_value}（记录 \{change.old_record} → \{change.new_record}）",
