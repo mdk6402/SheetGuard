@@ -8,7 +8,35 @@ extern "js" fn fail_cli(message : String) -> Unit =
 
 ///|
 fn usage() -> String {
-  "用法：moon run . -- check <历史.csv> <当前.csv>（首列 SKU，第三列价格）"
+  "用法：moon run . -- check <历史.csv> <当前.csv> [--key SKU] [--price 标价_元]"
+}
+
+///|
+struct Options {
+  key : String
+  price : String
+}
+
+///|
+fn options(flags : ArrayView[String]) -> Options raise InputError {
+  let mut key = None
+  let mut price = None
+  for i = 0; i < flags.length(); i = i + 2 {
+    guard i + 1 < flags.length() && flags[i + 1].trim().length() > 0 else {
+      raise Invalid(usage())
+    }
+    match flags[i] {
+      "--key" if key is None => key = Some(flags[i + 1])
+      "--price" if price is None => price = Some(flags[i + 1])
+      _ => raise Invalid(usage())
+    }
+  }
+  let key = key.unwrap_or("SKU")
+  let price = price.unwrap_or("标价_元")
+  if key == price {
+    raise Invalid("主键列与价格列必须不同")
+  }
+  { key, price, }
 }
 
 ///|
@@ -16,8 +44,16 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
   match argv {
     [] => demo()
     ["--help"] | ["-h"] => println(usage())
-    ["check", before, after] =>
-      show_result(after, load_column(before, 2), load_column(after, 2))
+    ["check", before, after, ..] => {
+      let opts = options(argv[3:])
+      let a = load_table(before)
+      let b = load_table(after)
+      show_result(
+        after,
+        select_prices(a, opts, before),
+        select_prices(b, opts, after),
+      )
+    }
     _ => raise Invalid(usage())
   }
 }

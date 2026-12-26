@@ -64,3 +64,19 @@ test "invalid file, missing fields and overflow report input errors" {
   assert_true((Some(column(t, 1, "input")) catch { _ => None }) is None)
   assert_true((Some(column(t, 2, "input")) catch { _ => None }) is None)
 }
+
+///|
+test "custom headers are matched independently and keys stay textual" {
+  let a = parse_csv("编号,价格\n001,3\n1,8", "a")
+  let b = parse_csv("价格,编号\n3,001\n8,1", "b")
+  let flags = ["--price", "价格", "--key", "编号"]
+  let opts = options(flags[:])
+  let selected = select_prices(a, opts, "a")
+  assert_true(selected[0].0 == "001")
+  assert_true(diagnose(selected, select_prices(b, opts, "b")) == Unchanged)
+  assert_true(
+    (Some(field_index(a, "missing", "a")) catch { _ => None }) is None,
+  )
+  let invalid = ["--price", "SKU"]
+  assert_true((Some(options(invalid[:])) catch { _ => None }) is None)
+}

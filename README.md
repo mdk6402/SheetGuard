@@ -11,7 +11,7 @@
 ```sh
 moon run .
 moon test
-moon run . -- check fixtures/baseline.csv fixtures/suspect.csv
+moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price 标价_元
 ```
 
 [基准表](fixtures/baseline.csv)里，电脑包的价格是 69 元，[待复核表](fixtures/suspect.csv)里却成了 35 元。两份表的标价总和都是 394 元。运行示例可以看到 5 个商品的价格发生变化，以及一处独立的库存修改。
@@ -37,6 +37,6 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv
 
 ## 支持范围
 
-`check` 目前以第一列为 SKU、第三列为价格。解析失败时返回非零退出码。当前示例使用固定列、简单逗号分隔、非负整数标价及库存。需要可信的历史版本。尚未支持通用 CSV 引号规则、XLSX、小数金额或自动定位局部排序区间。
+`check` 分别按表头匹配主键和价格，列顺序可不同。默认列名为 `SKU`、`标价_元`，可使用 `--key` 与 `--price` 指定。解析失败时返回非零退出码。当前示例使用简单逗号分隔、非负整数标价及库存。需要可信的历史版本。尚未支持通用 CSV 引号规则、XLSX、小数金额或自动定位局部排序区间。
 
-后续会优先支持按列名选择字段、精确金额和局部错排定位。修正建议需要保留独立发生的库存及备注修改，并展示逐行预览。
+后续会优先支持精确金额和局部错排定位。修正建议需要保留独立发生的库存及备注修改，并展示逐行预览。

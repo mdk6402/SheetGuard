@@ -54,6 +54,7 @@ fn column(
   table : Table,
   col : Int32,
   name : String,
+  key~ : Int32 = 0,
 ) -> Array[(String, Int32)] raise InputError {
   guard col >= 0 && col < table.header.length() else {
     raise Invalid("\{name} 缺少第\{col+1}列")
@@ -74,7 +75,7 @@ fn column(
       }
       n = n * 10 + d
     }
-    out.push((fields[0], n))
+    out.push((fields[key], n))
   }
   out
 }
@@ -85,4 +86,35 @@ fn load_column(
   col : Int32,
 ) -> Array[(String, Int32)] raise InputError {
   column(load_table(path), col, path)
+}
+
+///|
+fn field_index(
+  table : Table,
+  title : String,
+  name : String,
+) -> Int32 raise InputError {
+  let mut found = -1
+  for i, col in table.header {
+    if col == title {
+      if found >= 0 {
+        raise Invalid("\{name} 重复列名：\{title}")
+      }
+      found = i
+    }
+  }
+  if found < 0 {
+    raise Invalid("\{name} 缺少列：\{title}")
+  }
+  found
+}
+
+///|
+fn select_prices(
+  table : Table,
+  opts : Options,
+  name : String,
+) -> Array[(String, Int32)] raise InputError {
+  let key = field_index(table, opts.key, name)
+  column(table, field_index(table, opts.price, name), name, key~)
 }
