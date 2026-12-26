@@ -37,6 +37,17 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price
 
 [diagnosis.mbt](diagnosis.mbt) 实现判定，[io.mbt](io.mbt) 读取样表，[main.mbt](main.mbt) 展示结果。[测试](diagnosis_wbtest.mbt) 覆盖重复价格、主键异常和整行重排。完整示例变化记录见 [expected.json](fixtures/expected.json)。
 
+## 复现验证
+
+从仓库根目录运行以下检查。端到端测试直接调用编译后的 JavaScript，对照合成样例验证报告，并逐字节比较两份输入文件在检查前后的内容。
+
+```sh
+moon check --deny-warn
+moon test --deny-warn
+moon build --release --target js --deny-warn
+node --test scripts/e2e.test.mjs
+```
+
 ## 支持范围
 
 `check` 分别按表头匹配主键和价格，列顺序可不同。默认列名为 `SKU`、`标价_元`，可使用 `--key` 与 `--price` 指定。解析失败时返回非零退出码。CSV 使用 UTF-8（可带 BOM），支持逗号分隔、CRLF、引号内逗号与换行、双引号转义和末尾空字段。跳过空行。表头须非空且唯一，字段数须与表头一致。带换行的字段仍计作一条记录。金额按整数分比较。`69`、`69.0` 和 `69.00` 等值。拒绝负数、千分位、空金额、超过两位的小数或超出 Int64 分值范围的输入。需要可信的历史版本。尚未支持XLSX 或自动定位局部排序区间。
