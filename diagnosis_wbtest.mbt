@@ -105,3 +105,19 @@ test "reject empty, duplicate, added and missing keys without positional fallbac
   }
   assert_true(error.contains("第3条") && error.contains("第2条"))
 }
+
+///|
+test "report follows current order and retains both source positions" {
+  let report = analyze([("A", 125L), ("B", 800L), ("C", 900L)], [
+    ("B", 400L),
+    ("C", 900L),
+    ("A", 500L),
+  ])
+  assert_true(report.total == 3 && report.changes.length() == 2)
+  let first = report.changes[0]
+  assert_true(
+    first.sku == "B" && first.old_record == 3 && first.new_record == 2,
+  )
+  assert_true(first.old_value == "8.00" && first.new_value == "4.00")
+  assert_true(report.changes[1].sku == "A")
+}

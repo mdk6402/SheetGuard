@@ -1,15 +1,24 @@
 // Generated file, DON'T EDIT IT
 package "Ksuserkqy/sheetguard"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 
 // Errors
 type InputError
 
 // Types and methods
+#derive(@json.ToJson)
+type Change
+
 type CsvState
 
 type Options
+
+type Report
 
 #derive(Eq)
 type Signal

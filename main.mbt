@@ -1,11 +1,6 @@
 ///|
-fn show_result(
-  file : String,
-  base : Array[(String, Int64)],
-  now : Array[(String, Int64)],
-) -> Unit {
-  let signal = diagnose(base, now)
-  let verdict = match signal {
+fn show_result(file : String, report : Report) -> Unit {
+  let verdict = match report.signal {
     InvalidKeys => "主键重复或两表键集不同，停止推断"
     Unchanged => "价格与商品仍对应"
     ValuesChanged => "价格值发生变化"
@@ -13,17 +8,13 @@ fn show_result(
       "价格集合和出现次数未变，出现单列排序迹象，需复核"
     Permutation => "只改变了价格归属，需复核"
   }
-  println("\{file}  \{verdict}")
-  if signal == SortedPermutation {
-    for old in base {
-      for current in now {
-        if old.0 == current.0 && old.1 != current.1 {
-          println(
-            "  \{old.0}  \{amount_text(old.1)} → \{amount_text(current.1)}",
-          )
-        }
-      }
-    }
+  println(
+    "\{file}  \{verdict}（共 \{report.total} 条，价格变化 \{report.changes.length()} 条）",
+  )
+  for change in report.changes {
+    println(
+      "  \{change.sku}  \{change.old_value} → \{change.new_value}（记录 \{change.old_record} → \{change.new_record}）",
+    )
   }
 }
 
@@ -34,7 +25,14 @@ fn demo() -> Unit raise InputError {
     file in [
       "suspect.csv", "whole-rows-sorted.csv", "real-edit.csv", "duplicate-key.csv",
     ] {
-    show_result(file, base, load_column("fixtures/" + file, 2))
+    let now = load_column("fixtures/" + file, 2)
+    let report = analyze(base, now) catch {
+      Invalid(reason) => {
+        println("\{file}  \{reason}，停止推断")
+        continue
+      }
+    }
+    show_result(file, report)
   }
   if diagnose(
       load_column("fixtures/baseline.csv", 3),

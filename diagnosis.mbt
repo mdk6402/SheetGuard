@@ -53,12 +53,60 @@ fn align(
 }
 
 ///|
+#derive(ToJson)
+struct Change {
+  sku : String
+  old_record : Int32
+  new_record : Int32
+  old_value : String
+  new_value : String
+}
+
+///|
+struct Report {
+  signal : Signal
+  total : Int32
+  changes : Array[Change]
+}
+
+///|
+fn analyze(
+  before : Array[(String, Int64)],
+  after : Array[(String, Int64)],
+) -> Report raise InputError {
+  let by_id = align(before, after)
+  let changes = []
+  for i, row in after {
+    let old = by_id[row.0]
+    if before[old].1 != row.1 {
+      changes.push(Change::{
+        sku: row.0,
+        old_record: old + 2,
+        new_record: i + 2,
+        old_value: amount_text(before[old].1),
+        new_value: amount_text(row.1),
+      })
+    }
+  }
+  let signal = classify(before, after, !changes.is_empty())
+  { signal, total: after.length(), changes, }
+}
+
+///|
 fn diagnose(
   before : Array[(String, Int64)],
   after : Array[(String, Int64)],
 ) -> Signal {
-  let by_id = align(before, after) catch { _ => return InvalidKeys }
-  let changed = after.any(row => before[by_id[row.0]].1 != row.1)
+  let report = analyze(before, after) catch { _ => return InvalidKeys }
+  report.signal
+}
+
+///|
+fn classify(
+  before : Array[(String, Int64)],
+  after : Array[(String, Int64)],
+  changed : Bool,
+) -> Signal {
   if !changed {
     return Unchanged
   }

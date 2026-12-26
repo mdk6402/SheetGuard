@@ -50,8 +50,7 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
       let b = load_table(after)
       let base = select_prices(a, opts, before)
       let now = select_prices(b, opts, after)
-      ignore(align(base, now))
-      show_result(after, base, now)
+      show_result(after, analyze(base, now))
     }
     _ => raise Invalid(usage())
   }
