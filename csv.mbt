@@ -81,6 +81,14 @@ fn parse_csv(text : String, name : String) -> Table raise InputError {
     row.push(value.to_string())
     records.push(row)
   }
+  validated_table(records, name)
+}
+
+///|
+fn validated_table(
+  records : Array[Array[String]],
+  name : String,
+) -> Table raise InputError {
   guard records.length() > 1 else {
     raise Invalid("\{name} 缺少表头或数据")
   }

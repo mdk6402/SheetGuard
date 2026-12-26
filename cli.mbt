@@ -8,11 +8,13 @@ extern "js" fn fail_cli(message : String) -> Unit =
 
 ///|
 fn usage() -> String {
-  "用法：moon run . -- check <历史.csv> <当前.csv> [--key SKU] [--price 标价_元] [--limit 20] [--format text|json]"
+  "用法：moon run . -- check <历史文件> <当前文件> [--sheet 表名] [--before-sheet 历史表名] [--after-sheet 当前表名] [--key SKU] [--price 标价_元] [--limit 20] [--format text|json]"
 }
 
 ///|
 struct Options {
+  before_sheet : String
+  after_sheet : String
   key : String
   price : String
   limit : Int32
@@ -21,6 +23,9 @@ struct Options {
 
 ///|
 fn options(flags : ArrayView[String]) -> Options raise InputError {
+  let mut sheet = None
+  let mut before_sheet = None
+  let mut after_sheet = None
   let mut format = None
   let mut limit = None
   let mut key = None
@@ -30,6 +35,10 @@ fn options(flags : ArrayView[String]) -> Options raise InputError {
       raise Invalid(usage())
     }
     match flags[i] {
+      "--sheet" if sheet is None => sheet = Some(flags[i + 1])
+      "--before-sheet" if before_sheet is None =>
+        before_sheet = Some(flags[i + 1])
+      "--after-sheet" if after_sheet is None => after_sheet = Some(flags[i + 1])
       "--format" if format is None &&
         (flags[i + 1] == "text" || flags[i + 1] == "json") =>
         format = Some(flags[i + 1])
@@ -56,7 +65,15 @@ fn options(flags : ArrayView[String]) -> Options raise InputError {
   if key == price {
     raise Invalid("主键列与价格列必须不同")
   }
-  { key, price, json: format == Some("json"), limit: limit.unwrap_or(20), }
+  let fallback = sheet.unwrap_or("")
+  {
+    before_sheet: before_sheet.unwrap_or(fallback),
+    after_sheet: after_sheet.unwrap_or(fallback),
+    key,
+    price,
+    json: format == Some("json"),
+    limit: limit.unwrap_or(20),
+  }
 }
 
 ///|
@@ -66,8 +83,8 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
     ["--help"] | ["-h"] => println(usage())
     ["check", before, after, ..] => {
       let opts = options(argv[3:])
-      let a = load_table(before)
-      let b = load_table(after)
+      let a = load_table(before, sheet=opts.before_sheet)
+      let b = load_table(after, sheet=opts.after_sheet)
       let diff = compare_tables(a, b, opts, before, after)
       if opts.json {
         println(report_json(diff, opts.limit).stringify())
@@ -81,7 +98,7 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
 
 ///|
 fn main {
-  if register_web(web_headers, web_export, web_compare) {
+  if register_web(web_headers, web_export, web_compare, web_book, web_save_book) {
     return
   }
   run_cli(args().iter().collect()) catch {

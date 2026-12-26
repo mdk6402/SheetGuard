@@ -4,10 +4,12 @@ extern "js" fn register_web(
   headers : (String, String) -> String,
   export_copy : (String, String, String, String, FixedArray[String]) -> String,
   compare : (String, String, String, String) -> String,
+  workbook : (Bytes, String) -> String,
+  save : (String, Bytes, String, String, String, FixedArray[String]) -> String,
 ) -> Bool =
-  #| (headers, exportCopy, compare) => {
+  #| (headers, exportCopy, compare, workbook, saveBook) => {
   #|   if (typeof document === 'undefined') return false
-  #|   globalThis.SheetGuard = { headers, compare, exportCopy }
+  #|   globalThis.SheetGuard = { headers, compare, exportCopy, workbook, saveBook }
   #|   return true
   #| }
 
@@ -59,6 +61,50 @@ fn web_export(
       selected.iter().collect(),
     )
     let response : Json = { "csv": @json.to_json(csv) }
+    response.stringify()
+  } catch {
+    Invalid(reason) => web_error(reason)
+  }
+}
+
+///|
+fn web_book(bytes : Bytes, name : String) -> String {
+  try {
+    let book = open_book(bytes)
+    if name == "" {
+      return @json.to_json(book.names).stringify()
+    }
+    let t = read_sheet(book, name).table
+    let data : Json = {
+      "header": @json.to_json(t.header),
+      "rows": @json.to_json(t.rows),
+    }
+    data.stringify()
+  } catch {
+    Invalid(reason) => web_error(reason)
+  }
+}
+
+///|
+fn web_save_book(
+  a : String,
+  bytes : Bytes,
+  sheet : String,
+  key : String,
+  price : String,
+  selected : FixedArray[String],
+) -> String {
+  try {
+    let opts = options(["--key", key, "--price", price][:])
+    let book = open_book(bytes)
+    let copy = save_workbook(
+      book,
+      read_sheet(book, sheet),
+      parse_csv(a, "历史表"),
+      opts,
+      selected.iter().collect(),
+    )
+    let response : Json = { "xlsx": @json.to_json(@base64.encode(copy)) }
     response.stringify()
   } catch {
     Invalid(reason) => web_error(reason)

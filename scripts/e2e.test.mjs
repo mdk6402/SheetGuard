@@ -72,7 +72,7 @@ test('external paths, header reordering, decimal prices, UTF-8 and invalid data'
 })
 
 test('browser bridge matches the CLI and does not need Node file access', () => {
-  const ctx = {document: {}}
+  const ctx = {document:{},TextEncoder,TextDecoder}
   runInNewContext(readFileSync(cli, 'utf8'), ctx)
   const read = name => readFileSync(fixture(name),'utf8')
   const input = read('baseline.csv')
@@ -85,7 +85,7 @@ test('browser bridge matches the CLI and does not need Node file access', () => 
 })
 
 test('confirmed browser export survives a full recheck and preserves independent edits', () => {
-  const ctx = {document: {}}
+  const ctx = {document:{},TextEncoder,TextDecoder}
   runInNewContext(readFileSync(cli,'utf8'),ctx)
   const a = readFileSync(base,'utf8')
   const b = readFileSync(fixture('suspect.csv'),'utf8')
@@ -96,4 +96,34 @@ test('confirmed browser export survives a full recheck and preserves independent
   assert.deepEqual(result.other.map(x => [x.sku,x.new_value]),[['S02','16'],['S06','换包装']])
   const risky = b.replace('换包装','=1+1')
   assert.match(JSON.parse(ctx.SheetGuard.exportCopy(a,risky,'SKU','标价_元',keys)).error,/公式/)
+})
+
+test('XLSX, mixed inputs, independent sheet selectors and invalid workbooks', t => {
+  const x = fixture('baseline.xlsx'), y = fixture('suspect.xlsx')
+  const expectedReport = run(base,fixture('suspect.csv'))
+  for (const files of [[x,y],[base,y],[x,fixture('suspect.csv')]]) {
+    assert.deepEqual(run(...files,['--sheet','价目表']),expectedReport)
+  }
+  assert.match(run(x,y,[],2),/请指定工作表/)
+  assert.match(run(x,y,['--before-sheet','价目表','--after-sheet','调价记录'],2),/B1.*公式/)
+  assert.equal(expectedReport.status,expected['suspect.xlsx']['价目表'])
+  const decimal = run(x,y,['--sheet','编号 & 小数'])
+  assert.deepEqual(decimal.changes.map(c=>c.sku),expected['suspect.xlsx']['编号 & 小数'])
+  const dir = mkdtempSync(join(root,'_build','xlsx-'))
+  t.after(() => rmSync(dir,{recursive:true,force:true}))
+  const copy = join(dir,'复核副本.xlsx')
+  writeFileSync(copy,'invalid')
+  assert.match(run(base,copy,[],2),/XLSX/)
+  const ctx = {document:{},TextEncoder,TextDecoder}
+  runInNewContext(readFileSync(cli,'utf8'),ctx)
+  const bytes = new Uint8Array(readFileSync(y))
+  const api = ctx.SheetGuard
+  assert.deepEqual(JSON.parse(api.workbook(bytes,'')),['价目表','调价记录','编号 & 小数'])
+  assert.equal(JSON.parse(api.workbook(bytes,'编号 & 小数')).rows[0][1],'001')
+  const repaired = JSON.parse(api.saveBook(readFileSync(base,'utf8'),bytes,'价目表','SKU','标价_元',expectedReport.changes.map(x=>x.sku)))
+  assert.ok(repaired.xlsx,repaired.error)
+  writeFileSync(copy,Buffer.from(repaired.xlsx,'base64'))
+  const checked = run(base,copy,['--after-sheet','价目表'])
+  assert.equal(checked.status,'unchanged')
+  assert.deepEqual(checked.other,expectedReport.other)
 })

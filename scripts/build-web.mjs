@@ -5,6 +5,8 @@ const file = path => fileURLToPath(new URL('../' + path, import.meta.url))
 const read = path => readFileSync(file(path), 'utf8')
 const demo = Object.fromEntries(['baseline','suspect','local-sort','whole-rows-sorted','real-edit','duplicate-key']
   .map(id => [id, read('fixtures/' + id + '.csv')]))
+demo.xlsx = ['baseline','suspect'].map(name =>
+  readFileSync(file('fixtures/' + name + '.xlsx')).toString('base64'))
 const core = read('_build/js/release/build/sheetguard.js')
 const page = read('web/index.html')
   .replace('/*STYLE*/', () => read('web/style.css'))

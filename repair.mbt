@@ -36,12 +36,12 @@ fn emit_row(
 }
 
 ///|
-fn repair(
+fn repair_values(
   a : Table,
   b : Table,
   opts : Options,
   selected : Array[String],
-) -> String raise InputError {
+) -> Map[Int32, String] raise InputError {
   let diff = compare_tables(a, b, opts, "历史表", "当前表")
   guard diff.report.same_multiset && !diff.report.changes.is_empty() else {
     raise Invalid(
@@ -56,7 +56,6 @@ fn repair(
     wanted[id] = true
   }
   let old_col = field_index(a, opts.price, "历史表")
-  let new_col = field_index(b, opts.price, "当前表")
   let replacements : Map[Int32, String] = Map([])
   for change in diff.report.changes {
     if wanted.contains(change.sku) {
@@ -68,6 +67,18 @@ fn repair(
       "选择的商品不在变更清单内或存在重复，请重新复核。",
     )
   }
+  replacements
+}
+
+///|
+fn repair(
+  a : Table,
+  b : Table,
+  opts : Options,
+  selected : Array[String],
+) -> String raise InputError {
+  let replacements = repair_values(a, b, opts, selected)
+  let new_col = field_index(b, opts.price, "当前表")
   let out = StringBuilder()
   emit_row(out, b.header, 1)
   for i, row in b.rows {

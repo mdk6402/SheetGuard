@@ -1,5 +1,12 @@
 import {
   "moonbitlang/core/json",
+  "moonbitlang/core/archive/zip",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/encoding/base64",
 }
 
 pkgtype(kind: "executable")
+
+options(
+  "allow-experimental-packages": true,
+)

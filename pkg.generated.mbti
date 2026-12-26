@@ -21,6 +21,8 @@ type CsvState
 #derive(@json.ToJson)
 type Edit
 
+type Element
+
 #derive(Eq, @json.ToJson)
 type Interval
 
@@ -32,6 +34,10 @@ type Report
 type Signal
 
 type Table
+
+type Workbook
+
+type Worksheet
 
 // Type aliases
 

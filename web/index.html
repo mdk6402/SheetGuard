@@ -14,15 +14,18 @@
   <div class="layout">
     <aside>
       <h2>选择数据</h2>
-      <label>历史表 · 可信版本<input type="file" accept=".csv,text/csv" id="old"><span class="file" id="oldName">选择文件</span></label>
-      <label>当前表 · 待发布<input type="file" accept=".csv,text/csv" id="current"><span class="file" id="currentName">选择文件</span></label>
+      <label>历史表 · 可信版本<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" id="old"><span class="file" id="oldName">选择文件</span></label>
+      <label hidden id="oldSheetBox">历史工作表<select id="oldSheet"></select></label>
+      <label>当前表 · 待发布<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" id="current"><span class="file" id="currentName">选择文件</span></label>
+      <label hidden id="currentSheetBox">当前工作表<select id="currentSheet"></select></label>
       <div class="pair"><label>主键列<select id="key"></select></label><label>价格列<select id="price"></select></label></div>
       <button class="primary" id="run">开始复核</button>
-      <p class="hint">仅支持 UTF-8 CSV。原文件保持不变。</p>
+      <p class="hint">支持 XLSX 和 UTF-8 CSV，可混用。</p>
       <hr>
       <label>用样例体验<select id="demo">
         <option value="">选择合成样例</option>
         <option value="suspect">价格列被单独排序</option>
+        <option value="xlsx">XLSX · 多工作表</option>
         <option value="local-sort">局部价格排序</option>
         <option value="whole-rows-sorted">整行重新排序</option>
         <option value="real-edit">单个商品调价</option>
@@ -30,7 +33,7 @@
       </select></label>
     </aside>
     <section aria-live="polite">
-      <div id="empty">请选择两份 CSV 文件，或加载样例。</div>
+      <div id="empty">请选择两份文件，或加载样例。</div>
       <div id="report" hidden>
         <div class="banner" id="banner"><div id="tag"></div><h2 id="verdict"></h2><p id="reason"></p></div>
         <div class="stats"><div>商品总数<b id="total"></b></div><div>价格变化<b id="count"></b></div><div>其他字段变化<b id="edits"></b></div></div>

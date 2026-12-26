@@ -28,6 +28,7 @@
       ]
     }
   },
+  "suspect.xlsx": {"价目表": "sorted_permutation", "编号 & 小数": ["001", "002"], "调价记录": "reject_formula_B1"},
   "local-sort.csv": {"first_record": 4, "last_record": 6, "order": "升序"},
   "whole-rows-sorted.csv": "no_association_change",
   "real-edit.csv": "price_edited_S02",

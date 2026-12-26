@@ -95,32 +95,84 @@ function prepare(a,b) {
   $('run').disabled = false
   reset('请确认主键与价格列后开始复核。')
 }
+const fileIds = ['old','current']
+let sources = []
+function unloadBooks() {
+  sources = []
+  for (const id of fileIds) {
+    $(id+'SheetBox').hidden = true
+    $(id+'Sheet').replaceChildren()
+  }
+}
 async function read(file) {
+  if (/\.xlsx$/i.test(file.name)) {
+    if (file.size > 16777216) throw Error(file.name + ' 超过 16 MiB')
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    try { return {bytes, names:decode(SheetGuard.workbook(bytes,''))} }
+    catch (e) { throw Error(file.name + '：' + e.message) }
+  }
+  if (!/\.csv$/i.test(file.name)) throw Error('仅支持 .xlsx 和 .csv')
   const bytes = await file.arrayBuffer()
-  try { return new TextDecoder('utf-8',{fatal:true}).decode(bytes) }
+  try { return {text:new TextDecoder('utf-8',{fatal:true}).decode(bytes)} }
   catch { throw Error(file.name + ' 不是有效的 UTF-8 文件。') }
 }
+function sheetText(source, i) {
+  if (!source.bytes) return source.text
+  const name = $(fileIds[i]+'Sheet').value
+  const {header,rows} = decode(SheetGuard.workbook(source.bytes,name))
+  // Serialize values in memory for the existing browser bridge. No files are written.
+  return [header,...rows].map(row => row.map(cell => '"' + cell.replaceAll('"','""') + '"').join(',')).join('\n')
+}
+function chooseSheets() {
+  clearFields()
+  try { prepare(...sources.map(sheetText)) }
+  catch (e) { reset(e.message,true) }
+}
+$('oldSheet').onchange = $('currentSheet').onchange = chooseSheets
 async function loadLocal() {
   const version = ++revision
+  unloadBooks()
   $('demo').value = ''
   clearFields()
   const files = ['old','current'].map(id => {
     const file = $(id).files[0]
-    $(id+'Name').textContent = file?.name || '选择 CSV 文件'
+    $(id+'Name').textContent = file?.name || '选择 XLSX 或 CSV'
     return file
   })
-  if (!files.every(Boolean)) return reset('请选择两份 CSV 文件，或加载样例。')
+  if (!files.every(Boolean)) return reset('请选择两份文件，或加载样例。')
   reset('正在读取文件…')
   try {
     const data = await Promise.all(files.map(read))
-    if (version === revision) prepare(...data)
+    if (version !== revision) return
+    useSources(data)
   } catch (e) { if (version === revision) reset(e.message,true) }
+}
+function useSources(data) {
+  sources = data
+  sources.forEach((source,i) => {
+    if (!source.names) return
+    const id = fileIds[i]
+    $(id+'SheetBox').hidden = false
+    for (const name of source.names) $(id+'Sheet').add(new Option(name,name))
+  })
+  chooseSheets()
 }
 function demo() {
   revision++
+  unloadBooks()
   $('old').value = $('current').value = ''
   const id = $('demo').value
   if (!id) return loadLocal()
+  if (id === 'xlsx') {
+    $('oldName').textContent = 'baseline.xlsx'
+    $('currentName').textContent = 'suspect.xlsx'
+    useSources(samples.xlsx.map(encoded => {
+      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
+      return {bytes, names:decode(SheetGuard.workbook(bytes,''))}
+    }))
+    if (!$('run').disabled) run()
+    return
+  }
   $('oldName').textContent = 'baseline.csv'
   $('currentName').textContent = id + '.csv'
   prepare(samples.baseline,samples[id])
@@ -148,6 +200,7 @@ function updateSelection() {
 }
 $('preview').onclick = () => {
   selected.clear()
+  $('save').textContent = sources[1]?.bytes ? '确认并下载 XLSX 副本' : '确认并下载 CSV 副本'
   $('pick').replaceChildren()
   for (const item of result.changes) {
     const row = $('pick').insertRow()
@@ -180,11 +233,21 @@ $('review').onclose = () => {
 $('cancel').onclick = () => $('review').close()
 $('save').onclick = () => {
   try {
-    const {csv} = decode(SheetGuard.exportCopy(before,after,$('key').value,$('price').value,[...selected]))
-    const address = URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
+    const args = [$('key').value,$('price').value,[...selected]]
+    const excel = sources[1]?.bytes
+    let blob
+    if (excel) {
+      const {xlsx} = decode(SheetGuard.saveBook(before,excel,$('currentSheet').value,...args))
+      const data = Uint8Array.from(atob(xlsx), c => c.charCodeAt(0))
+      blob = new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+    } else {
+      const {csv} = decode(SheetGuard.exportCopy(before,after,...args))
+      blob = new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'})
+    }
+    const address = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = address
-    link.download = 'SheetGuard-reviewed-' + Date.now() + '.csv'
+    link.download = 'SheetGuard-reviewed-' + Date.now() + (excel ? '.xlsx' : '.csv')
     link.click()
     setTimeout(() => URL.revokeObjectURL(address),30000)
     $('review').close()
