@@ -1,5 +1,7 @@
 # SheetGuard
 
+[![构建与测试](https://github.com/mdk6402/SheetGuard/actions/workflows/check.yml/badge.svg)](https://github.com/mdk6402/SheetGuard/actions/workflows/check.yml)
+
 商品价格表按单列排序后，价格总和可能分毫不差，商品却挂上了别人的价格。SheetGuard 根据商品编号比较两份价目表，列出价格归属的变化，帮助运营在发布前判断哪些商品需要复核。
 
 当前为只读的 MoonBit 命令行原型，可读取本地 CSV 或运行仓库内的合成样例。它不会覆盖原表，也不会自动改价。
@@ -42,6 +44,7 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price
 从仓库根目录运行以下检查。端到端测试直接调用编译后的 JavaScript，对照合成样例验证报告，并逐字节比较两份输入文件在检查前后的内容。
 
 ```sh
+moon fmt --check
 moon check --deny-warn
 moon test --deny-warn
 moon build --release --target js --deny-warn
