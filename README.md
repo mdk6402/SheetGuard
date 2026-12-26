@@ -22,6 +22,10 @@ moon test
 | [real-edit.csv](fixtures/real-edit.csv) | 标价值发生变化，不能仅用排序解释 |
 | [duplicate-key.csv](fixtures/duplicate-key.csv) | 编号重复，停止推断 |
 
+## Windows 环境
+
+如果其他程序附带的旧版 Node.js 排在 PATH 前面，在项目根目录运行 `./scripts/activate.ps1`，让当前 PowerShell 窗口优先选用 Node.js 24。若 24 版尚未加入 PATH，可将其 node.exe 的完整路径写入本机的 `private/node24.txt`。脚本仅调整当前窗口。已验证 MoonBit 0.1.20261218、moonc 1.0.0-rc3 和 Node.js 24.24.0。
+
 ## 如何判断
 
 1. 按 SKU 对齐两版记录，检查两边的编号是否唯一、集合是否相同。
