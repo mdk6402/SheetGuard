@@ -12,16 +12,15 @@ struct Interval {
 fn local_sort(
   before : Array[(String, Int64)],
   after : Array[(String, Int64)],
-  changes : Array[Change],
+  first_record : Int32,
+  last_record : Int32,
 ) -> Interval? {
-  guard changes.length() >= 2 else { return None }
+  guard last_record > first_record else { return None }
   for i, row in after {
     if before[i].0 != row.0 {
       return None
     }
   }
-  let first_record = changes[0].new_record
-  let last_record = changes[changes.length() - 1].new_record
   let order = price_order(after[first_record - 2:last_record - 1].to_owned())
   guard order == "升序" || order == "降序" else { return None }
   Some({ first_record, last_record, order, })

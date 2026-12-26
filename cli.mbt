@@ -87,9 +87,9 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
       let b = load_table(after, sheet=opts.after_sheet)
       let diff = compare_tables(a, b, opts, before, after)
       if opts.json {
-        println(report_json(diff, opts.limit).stringify())
+        println(report_json(diff).stringify())
       } else {
-        show_result(after, diff, opts.limit)
+        show_result(after, diff)
       }
     }
     _ => raise Invalid(usage())

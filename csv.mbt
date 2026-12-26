@@ -1,85 +1,73 @@
 ///|
-enum CsvState {
-  FieldStart
-  Plain
-  Quoted
-  Closed
-}
-
-///|
-/// A quote in Closed escapes the preceding quote. Only unquoted newlines end a record.
+/// Scan UTF-16 boundaries for ASCII delimiters. Slice a field just once unless
+/// doubled quotes need unescaping. Quoted newlines remain part of the field.
 fn parse_csv(text : String, name : String) -> Table raise InputError {
   let records : Array[Array[String]] = []
   let mut row : Array[String] = []
-  let value = StringBuilder()
-  let mut state = FieldStart
-  let mut skip_lf = false
-  let mut first = true
-  for c in text {
-    if first {
-      first = false
-      if c == '\uFEFF' {
-        continue
-      }
-    }
-    if skip_lf {
-      skip_lf = false
-      if c == '\n' {
-        continue
-      }
-    }
-    if state is Quoted {
-      if c == '"' {
-        state = Closed
-      } else {
-        value.write_char(c)
-      }
+  let end = text.length()
+  let mut i = if text.has_prefix("\uFEFF") { 1 } else { 0 }
+  while i < end {
+    if row.is_empty() && (text[i] == 13 || text[i] == 10) {
+      i += 1
       continue
     }
-    if c == ',' || c == '\r' || c == '\n' {
-      skip_lf = c == '\r'
-      if c != ',' && row.is_empty() && state is FieldStart {
-        continue
-      }
-      row.push(value.to_string())
-      value.reset()
-      state = FieldStart
-      if c != ',' {
-        records.push(row)
-        row = []
-      }
-      continue
-    }
-    if c == '"' {
-      match state {
-        FieldStart => state = Quoted
-        Closed => {
-          value.write_char('"')
-          state = Quoted
-        }
-        _ =>
+    if text[i] == 34 {
+      i += 1
+      let start = i
+      let mut escaped = false
+      while true {
+        if i >= end {
           raise Invalid(
-            "\{name} 第\{records.length()+1}条记录第\{row.length()+1}列：引号位置错误",
+            "\{name} 第\{records.length()+1}条记录第\{row.length()+1}列：引号未闭合",
           )
+        }
+        if text[i] != 34 {
+          i += 1
+        } else if i + 1 < end && text[i + 1] == 34 {
+          escaped = true
+          i += 2
+        } else {
+          break
+        }
       }
-    } else {
-      if state is Closed {
+      let field = text[start:i].to_owned()
+      row.push(
+        if escaped {
+          field.replace_all(old="\"\"", new="\"")
+        } else {
+          field
+        },
+      )
+      i += 1
+      if i < end && text[i] != 44 && text[i] != 13 && text[i] != 10 {
         raise Invalid(
           "\{name} 第\{records.length()+1}条记录第\{row.length()+1}列：引号后有多余字符",
         )
       }
-      state = Plain
-      value.write_char(c)
+    } else {
+      let start = i
+      while i < end {
+        let c = text[i]
+        if c == 44 || c == 13 || c == 10 {
+          break
+        }
+        if c == 34 {
+          raise Invalid(
+            "\{name} 第\{records.length()+1}条记录第\{row.length()+1}列：引号位置错误",
+          )
+        }
+        i += 1
+      }
+      row.push(text[start:i].to_owned())
     }
-  }
-  if state is Quoted {
-    raise Invalid(
-      "\{name} 第\{records.length()+1}条记录第\{row.length()+1}列：引号未闭合",
-    )
-  }
-  if !row.is_empty() || !(state is FieldStart) {
-    row.push(value.to_string())
-    records.push(row)
+    if i == end || text[i] != 44 {
+      records.push(row)
+      row = []
+    } else if i + 1 == end {
+      row.push("")
+      records.push(row)
+    }
+    i += 1
   }
   validated_table(records, name)
 }

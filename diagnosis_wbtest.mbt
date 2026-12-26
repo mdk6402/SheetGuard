@@ -152,7 +152,13 @@ fn analyze(
   before : Array[(String, Int64)],
   after : Array[(String, Int64)],
 ) -> Report raise InputError {
-  analyze_aligned(before, after, align(before, after))
+  analyze_aligned(
+    before,
+    after,
+    align(before, after),
+    price_index(before, after),
+    10000,
+  )
 }
 
 ///|

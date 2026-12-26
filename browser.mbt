@@ -30,7 +30,7 @@ fn web_headers(text : String, label : String) -> String {
 ///|
 fn web_compare(a : String, b : String, key : String, price : String) -> String {
   try {
-    let opts = options(["--key", key, "--price", price][:])
+    let opts = options(["--key", key, "--price", price, "--limit", "10000"][:])
     let report = compare_tables(
       parse_csv(a, "历史表"),
       parse_csv(b, "当前表"),
@@ -38,7 +38,7 @@ fn web_compare(a : String, b : String, key : String, price : String) -> String {
       "历史表",
       "当前表",
     )
-    report_json(report, 10000).stringify()
+    report_json(report).stringify()
   } catch {
     Invalid(reason) => web_error(reason)
   }
@@ -99,7 +99,7 @@ fn web_save_book(
     let book = open_book(bytes)
     let copy = save_workbook(
       book,
-      read_sheet(book, sheet),
+      sheet,
       parse_csv(a, "历史表"),
       opts,
       selected.iter().collect(),

@@ -21,6 +21,8 @@ struct RepeatedPrice {
 
 ///|
 struct PriceLinks {
+  link_count : Int32
+  ambiguous_count : Int32
   links : Array[PriceLink]
   ambiguous : Array[RepeatedPrice]
 }
@@ -44,35 +46,38 @@ fn price_links(
   opts : Options,
   base : Array[(String, Int64)],
   now : Array[(String, Int64)],
-  report : Report,
+  prices : Map[Int64, PriceGroup]?,
 ) -> PriceLinks {
-  let result : PriceLinks = { links: [], ambiguous: [], }
-  if !report.same_multiset || report.changes.is_empty() {
-    return result
+  let links = []
+  let ambiguous = []
+  let mut link_count = 0
+  let mut ambiguous_count = 0
+  guard prices is Some(groups) else {
+    return { links, ambiguous, link_count, ambiguous_count, }
   }
-  let counts : Map[Int64, Int32] = Map([])
-  let destinations : Map[Int64, Int32] = Map([])
-  for i, row in now {
-    counts[row.1] = counts.get(row.1).unwrap_or(0) + 1
-    destinations[row.1] = i
-  }
-  let changed : Map[Int64, Bool] = Map([])
-  for item in report.changes {
-    changed[base[item.old_record - 2].1] = true
-  }
+  // Keep baseline ordering even if the first owner of a repeated price didn't change.
   for i, row in base {
     let amount = row.1
-    if !changed.contains(amount) {
+    let group = groups[amount]
+    if !group.moved || group.first != i {
       continue
     }
-    changed.remove(amount)
-    let count = counts[amount]
-    if count > 1 {
-      result.ambiguous.push({ amount: amount_text(amount), occurrences: count, })
+    if group.occurrences > 1 {
+      ambiguous_count += 1
+      if ambiguous_count <= opts.limit {
+        ambiguous.push({
+          amount: amount_text(amount),
+          occurrences: group.occurrences,
+        })
+      }
       continue
     }
-    let j = destinations[amount]
-    result.links.push({
+    link_count += 1
+    if link_count > opts.limit {
+      continue
+    }
+    let j = group.destination
+    links.push({
       amount: amount_text(amount),
       from_sku: row.0,
       to_sku: now[j].0,
@@ -82,5 +87,5 @@ fn price_links(
       to_record: j + 2,
     })
   }
-  result
+  { links, ambiguous, link_count, ambiguous_count, }
 }

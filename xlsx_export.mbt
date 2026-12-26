@@ -3,18 +3,19 @@
 /// Use inline text for text cells so shared-string references elsewhere are intact.
 fn save_workbook(
   book : Workbook,
-  sheet : Worksheet,
+  name : String,
   a : Table,
   opts : Options,
   selected : Array[String],
 ) -> Bytes raise InputError {
+  let sheet = read_sheet(book, name, repair_column=opts.price)
   let replacements = repair_values(a, sheet.table, opts, selected)
   let col = field_index(sheet.table, opts.price, "当前表")
   let out = StringBuilder()
   let mut cursor = 0
-  for i, row in sheet.cells {
+  for i, row in sheet.price_cells {
     guard replacements.get(i) is Some(price) else { continue }
-    guard row.get(col) is Some(cell) else {
+    guard row is Some(cell) else {
       raise Invalid("缺少待修复的价格单元格")
     }
     let addr = cell.attr("r")
@@ -56,7 +57,7 @@ fn save_workbook(
   let bytes = @zip.write(copy, preserve=true, max_output_bytes=16777216) catch {
     _ => raise Invalid("无法生成 XLSX 副本，请检查文件大小")
   }
-  let verified = read_sheet(open_book(bytes), sheet_name(book, sheet.path)).table
+  let verified = read_sheet(open_book(bytes), name).table
   if verified.header != sheet.table.header ||
     verified.rows.length() != sheet.table.rows.length() {
     raise Invalid("副本结构校验未通过")
@@ -74,14 +75,4 @@ fn save_workbook(
     }
   }
   bytes
-}
-
-///|
-fn sheet_name(book : Workbook, path : String) -> String raise InputError {
-  for name in book.names {
-    if book.sheets[name] == path {
-      return name
-    }
-  }
-  raise Invalid("未找到所选工作表")
 }

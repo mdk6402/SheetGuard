@@ -50,7 +50,7 @@ test "export changes only one selected price in a single worksheet" {
   let book = open_book(bytes)
   let sheet = read_sheet(book, "价目表")
   let updated = open_book(
-    save_workbook(book, sheet, a, options([][:]), ["S01"]),
+    save_workbook(book, "价目表", a, options([][:]), ["S01"]),
   )
   for entry in book.archive.entries() {
     if entry.name() != sheet.path {
@@ -62,4 +62,33 @@ test "export changes only one selected price in a single worksheet" {
   assert_true(read_sheet(updated, "价目表").table.rows[0][2] == "69")
   assert_true(read_sheet(updated, "价目表").table.rows[1][2] == "49")
   assert_true(read_sheet(book, "价目表").table.rows[0][2] == "35")
+}
+
+///|
+test "streamed XML consumes direct rows and strings but still validates trailing metadata" {
+  let rows = []
+  let sheet = parse_xml(
+    "<worksheet><sheetData><row r='1'/><row r='2'><c><v>12</v></c></row></sheetData><mergeCells/></worksheet>",
+    stream="sheetData",
+    consume=fn(row) { rows.push(row.attr("r")) },
+  )
+  assert_true(rows == ["1", "2"])
+  assert_true(sheet.require_child("sheetData").children.is_empty())
+  assert_true(sheet.child("mergeCells") is Some(_))
+  let strings = []
+  let shared = parse_xml(
+    "<sst><si><t>一</t></si><si/><si><r><t>二</t></r><r><t>三</t></r></si></sst>",
+    stream="sst",
+    consume=fn(item) { strings.push(rich_text(item)) },
+  )
+  assert_true(strings == ["一", "", "二三"] && shared.children.is_empty())
+  for
+    xml in [
+      "<worksheet><sheetData><row/></sheetData></bad>", "<worksheet><sheetData><row r='1' r='2'/></sheetData></worksheet>",
+      "<worksheet><sheetData><row/></sheetData><!DOCTYPE x></worksheet>",
+    ] {
+    assert_true(
+      (Some(parse_xml(xml, stream="sheetData")) catch { _ => None }) is None,
+    )
+  }
 }

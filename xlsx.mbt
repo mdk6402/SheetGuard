@@ -11,7 +11,7 @@ struct Worksheet {
   table : Table
   xml : String
   path : String
-  cells : Array[Map[Int32, Element]]
+  price_cells : Array[Element?]
 }
 
 ///|
@@ -29,7 +29,7 @@ fn open_book(bytes : Bytes) -> Workbook raise InputError {
   let limits = @zip.ReadLimits(
     max_package_bytes=16777216,
     max_entries=1024,
-    max_entry_uncompressed_bytes=16777216,
+    max_entry_uncompressed_bytes=33554432,
     max_total_uncompressed_bytes=50331648,
   )
   let archive = @zip.read_all(bytes, limits~) catch {
@@ -79,6 +79,9 @@ fn open_book(bytes : Bytes) -> Workbook raise InputError {
 
 ///|
 fn rich_text(el : Element) -> String {
+  if el.children.length() == 1 && el.children[0].name == "t" {
+    return el.children[0].text
+  }
   let out = StringBuilder()
   for node in el.children {
     if node.name == "t" {
@@ -175,7 +178,11 @@ fn col_number(address : String, row : Int32) -> Int32 raise InputError {
 }
 
 ///|
-fn read_sheet(book : Workbook, name : String) -> Worksheet raise InputError {
+fn read_sheet(
+  book : Workbook,
+  name : String,
+  repair_column~ : String = "",
+) -> Worksheet raise InputError {
   let chosen = if name == "" && book.names.length() == 1 {
     book.names[0]
   } else {
@@ -185,27 +192,22 @@ fn read_sheet(book : Workbook, name : String) -> Worksheet raise InputError {
     raise Invalid("请指定工作表，可选：\{book.names.join("、")}")
   }
   let xml = xml_part(book.archive, path)
-  let sheet = parse_xml(xml)
-  if sheet.child("mergeCells") is Some(_) {
-    raise Invalid("请先在副本中取消合并单元格")
-  }
   let shared = []
   if book.archive.get("xl/sharedStrings.xml") is Some(_) {
-    for
-      item in parse_xml(xml_part(book.archive, "xl/sharedStrings.xml")).children {
-      if item.name == "si" {
+    ignore(
+      parse_xml(xml_part(book.archive, "xl/sharedStrings.xml"), stream="sst", consume=fn(
+        item,
+      ) {
         shared.push(rich_text(item))
-      }
-    }
+      }),
+    )
   }
   let widths = zero_formats(book.archive)
   let records : Array[Array[String]] = []
-  let cells : Array[Map[Int32, Element]] = []
+  let price_cells : Array[Element?] = []
+  let mut price_index = -1
   let mut previous = 0
-  for row in sheet.require_child("sheetData").children {
-    if row.name != "row" {
-      continue
-    }
+  fn accept_row(row : Element) -> Unit raise InputError {
     let rownum = if row.attr("r") == "" {
       previous + 1
     } else {
@@ -215,7 +217,7 @@ fn read_sheet(book : Workbook, name : String) -> Worksheet raise InputError {
       raise Invalid("工作表行号无效")
     }
     previous = rownum
-    let refs : Map[Int32, Element] = Map([])
+    let mut price_cell = None
     let fields : Array[String] = []
     let mut last = -1
     for cell in row.children {
@@ -242,21 +244,36 @@ fn read_sheet(book : Workbook, name : String) -> Worksheet raise InputError {
         fields.push("")
       }
       fields.push(value)
-      refs[col] = cell
+      if records.is_empty() && repair_column != "" && value == repair_column {
+        price_index = col
+      }
+      if col == price_index {
+        price_cell = Some(cell)
+      }
     }
     if fields.is_empty() {
-      continue
+      return
     }
     if !records.is_empty() {
+      if fields.length() > records[0].length() {
+        raise Invalid("\{chosen} 第\{rownum}行超出表头列数")
+      }
       if (records.length() + 1) * records[0].length() > 1000000 {
         raise Invalid("工作表超过 100 万单元格")
       }
       while fields.length() < records[0].length() {
         fields.push("")
       }
-      cells.push(refs)
+      if repair_column != "" {
+        price_cells.push(price_cell)
+      }
     }
     records.push(fields)
   }
-  { xml, path, cells, table: validated_table(records, chosen), }
+  let sheet = parse_xml(xml, stream="sheetData", consume=accept_row)
+  ignore(sheet.require_child("sheetData"))
+  if sheet.child("mergeCells") is Some(_) {
+    raise Invalid("请先在副本中取消合并单元格")
+  }
+  { xml, path, price_cells, table: validated_table(records, chosen), }
 }

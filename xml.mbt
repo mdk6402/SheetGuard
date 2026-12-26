@@ -3,7 +3,7 @@
 /// so exporting a workbook only replaces the selected <c> elements.
 struct Element {
   name : String
-  attrs : Map[String, String]
+  attrs : Array[(String, String)]
   children : Array[Element]
   mut text : String
   start : Int32
@@ -12,7 +12,12 @@ struct Element {
 
 ///|
 fn Element::attr(self : Element, name : String) -> String {
-  self.attrs.get(name).unwrap_or("")
+  for attr in self.attrs {
+    if attr.0 == name {
+      return attr.1
+    }
+  }
+  ""
 }
 
 ///|
@@ -117,38 +122,72 @@ fn xml_element(
   start : Int32,
   end : Int32,
 ) -> Element raise InputError {
-  let body = s[start + 1:end - 1].trim().trim_end(chars="/").trim_end()
-  let split = body.find_by(c => c.to_int() <= 32).unwrap_or(body.length())
-  let name = body[:split].to_owned()
-  guard name != "" else { raise Invalid("空 XML 标签") }
-  let mut rest = body[split:].trim_start()
-  let attrs : Map[String, String] = Map([])
-  while rest.length() > 0 {
-    guard rest.split_once("=") is Some((key, value)) else {
+  // Names and delimiters are ASCII. Slice only completed tokens, including
+  // quoted attribute values, so non-ASCII text stays intact.
+  let mut i = start + 1
+  let stop = if s[end - 2] == 47 { end - 2 } else { end - 1 }
+  while i < stop && s[i] > 32 {
+    i += 1
+  }
+  if i == start + 1 {
+    raise Invalid("空 XML 标签")
+  }
+  let name = s[start + 1:i].to_owned()
+  let attrs : Array[(String, String)] = []
+  while i < stop {
+    while i < stop && s[i] <= 32 {
+      i += 1
+    }
+    if i == stop {
+      break
+    }
+    let key_start = i
+    while i < stop && s[i] != 61 && s[i] > 32 {
+      i += 1
+    }
+    let key = s[key_start:i].to_owned()
+    while i < stop && s[i] <= 32 {
+      i += 1
+    }
+    if i >= stop || s[i] != 61 || key == "" {
       raise Invalid("无效的 XML 属性")
     }
-    let quoted = value.trim_start()
-    guard quoted.length() > 1 && (quoted[0] == 34 || quoted[0] == 39) else {
+    i += 1
+    while i < stop && s[i] <= 32 {
+      i += 1
+    }
+    if i >= stop || (s[i] != 34 && s[i] != 39) {
       raise Invalid("缺少 XML 引号")
     }
-    guard quoted[1:].find_code_unit(quoted[0]) is Some(n) else {
+    let quote = s[i]
+    i += 1
+    let value_start = i
+    while i < stop && s[i] != quote {
+      i += 1
+    }
+    if i == stop {
       raise Invalid("未闭合的 XML 属性")
     }
-    let attr = key.trim_end().to_owned()
-    if attr == "" || attrs.contains(attr) {
-      raise Invalid("空白或重复的 XML 属性")
+    if attrs.length() >= 256 || attrs.any(a => a.0 == key) {
+      raise Invalid("XML 属性重复或过多")
     }
-    attrs[attr] = unescape_xml(quoted[1:1 + n])
-    rest = quoted[n + 2:].trim_start()
+    attrs.push((key, unescape_xml(s[value_start:i])))
+    i += 1
   }
   { name: local_name(name), attrs, children: [], text: "", start, end, }
 }
 
 ///|
-fn parse_xml(s : String) -> Element raise InputError {
+/// Consume sheet rows or shared strings as soon as each subtree closes.
+/// Metadata parsing keeps the normal tree and its original element budget.
+fn parse_xml(
+  s : String,
+  stream~ : String = "",
+  consume~ : (Element) -> Unit raise InputError = fn(_) { () },
+) -> Element raise InputError {
   let root : Element = {
     name: "",
-    attrs: Map([]),
+    attrs: [],
     children: [],
     text: "",
     start: 0,
@@ -157,6 +196,26 @@ fn parse_xml(s : String) -> Element raise InputError {
   let stack = [root]
   let mut pos = 0
   let mut nodes = 0
+  let mut retained = 0
+  let mut checkpoint = 0
+  let max_nodes = if stream == "" { 400000 } else { 3500000 }
+  fn streamed(parent : Element, el : Element) -> Bool {
+    stream != "" &&
+    parent.name == stream &&
+    (
+      (stream == "sheetData" && el.name == "row" && stack.length() == 3) ||
+      (stream == "sst" && el.name == "si" && stack.length() == 2)
+    )
+  }
+  fn complete(el : Element) -> Unit raise InputError {
+    let parent = stack[stack.length() - 1]
+    if streamed(parent, el) {
+      consume(el)
+      retained = checkpoint
+    } else {
+      parent.children.push(el)
+    }
+  }
   while pos < s.length() {
     let parent = stack[stack.length() - 1]
     if s[pos] != 60 {
@@ -170,7 +229,10 @@ fn parse_xml(s : String) -> Element raise InputError {
       pos = stop
       continue
     }
-    if s[pos:].has_prefix("<?") || s[pos:].has_prefix("<!--") {
+    if pos + 1 >= s.length() {
+      raise Invalid("XML 标签未闭合")
+    }
+    if s[pos + 1] == 63 || (s[pos + 1] == 33 && s[pos:].has_prefix("<!--")) {
       let marker = if s[pos + 1] == 63 { "?>" } else { "-->" }
       guard s[pos:].find(marker) is Some(offset) else {
         raise Invalid("XML 注释或声明未闭合")
@@ -178,7 +240,7 @@ fn parse_xml(s : String) -> Element raise InputError {
       pos += offset + marker.length()
       continue
     }
-    if s[pos:].has_prefix("<!") {
+    if s[pos + 1] == 33 {
       raise Invalid("不支持 XML 声明或外部实体")
     }
     let start = pos
@@ -206,15 +268,21 @@ fn parse_xml(s : String) -> Element raise InputError {
       }
       parent.end = pos
       ignore(stack.pop())
+      complete(parent)
     } else {
       nodes += 1
-      if nodes > 400000 || stack.length() > 64 {
+      retained += 1
+      if nodes > max_nodes || retained > 400000 || stack.length() > 64 {
         raise Invalid("工作表 XML 超过处理上限")
       }
       let el = xml_element(s, start, pos)
-      parent.children.push(el)
+      if streamed(parent, el) {
+        checkpoint = retained - 1
+      }
       if s[pos - 2] != 47 {
         stack.push(el)
+      } else {
+        complete(el)
       }
     }
   }

@@ -23,7 +23,7 @@ fn omitted(total : Int32, limit : Int32) -> Unit {
 }
 
 ///|
-fn show_result(file : String, diff : Comparison, limit : Int32) -> Unit {
+fn show_result(file : String, diff : Comparison) -> Unit {
   let report = diff.report
   let verdict = match report.signal {
     Unchanged => "价格与商品仍对应"
@@ -33,7 +33,7 @@ fn show_result(file : String, diff : Comparison, limit : Int32) -> Unit {
     Permutation => "只改变了价格归属，需复核"
   }
   println(
-    "\{display(file)}  \{verdict}（共 \{report.total} 条，价格变化 \{report.changes.length()} 条）",
+    "\{display(file)}  \{verdict}（共 \{report.total} 条，价格变化 \{report.change_count} 条）",
   )
   let same = if report.same_multiset { "相同" } else { "不同" }
   println(
@@ -44,35 +44,26 @@ fn show_result(file : String, diff : Comparison, limit : Int32) -> Unit {
       "  疑似局部\{area.order}：记录 \{area.first_record}–\{area.last_record}，仅为最小候选范围。",
     )
   }
-  for i, change in report.changes {
-    if i >= limit {
-      break
-    }
+  for change in report.changes {
     println(
       "  \{display(change.sku)}  \{change.old_value} → \{change.new_value}（记录 \{change.old_record} → \{change.new_record}）",
     )
   }
-  omitted(report.changes.length(), limit)
-  for i, field in diff.skipped {
-    if i >= limit {
-      break
-    }
+  omitted(report.change_count, report.changes.length())
+  for field in diff.skipped {
     println("  未比较：\{display(field)}")
   }
-  omitted(diff.skipped.length(), limit)
-  if !diff.other.is_empty() {
+  omitted(diff.skipped_count, diff.skipped.length())
+  if diff.other_count > 0 {
     println(
-      "  其他字段变化 \{diff.other.length()} 项，请单独复核并保留：",
+      "  其他字段变化 \{diff.other_count} 项，请单独复核并保留：",
     )
-    for i, edit in diff.other {
-      if i >= limit {
-        break
-      }
+    for edit in diff.other {
       println(
         "  \{display(edit.sku)}  \{display(edit.field)}  「\{display(edit.old_value)}」→「\{display(edit.new_value)}」",
       )
     }
-    omitted(diff.other.length(), limit)
+    omitted(diff.other_count, diff.other.length())
   }
 }
 
@@ -91,6 +82,6 @@ fn demo() -> Unit raise InputError {
         continue
       }
     }
-    show_result(file, result, opts.limit)
+    show_result(file, result)
   }
 }

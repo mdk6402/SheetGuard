@@ -140,3 +140,19 @@ test('price map connects only uniquely matched prices, even when detail is trunc
   assert.deepEqual(summary.ambiguous_prices,[])
   assert.equal(run(base,fixture('real-edit.csv')).link_count,0)
 })
+
+test('browser details and repair are independent of the default CLI limit', () => {
+  const ctx = {document:{},TextEncoder,TextDecoder}
+  runInNewContext(readFileSync(cli,'utf8'),ctx)
+  const table = reversed => ['SKU,标价_元', ...Array.from({length: 10002},
+    (_, i) => 'S'+i+','+(reversed ? 10002-i : i+1))].join('\n')
+  const a = table(true), b = table(false)
+  const api = ctx.SheetGuard
+  const diff = JSON.parse(api.compare(a,b,'SKU','标价_元'))
+  assert.equal(diff.change_count,10002)
+  assert.equal(diff.link_count,10002)
+  assert.equal(diff.changes.length,10000)
+  assert.equal(diff.price_links.length,10000)
+  const fixed = JSON.parse(api.exportCopy(a,b,'SKU','标价_元',['S10001']))
+  assert.ok(fixed.csv.endsWith('"S10001","1"\r\n'), fixed.error)
+})

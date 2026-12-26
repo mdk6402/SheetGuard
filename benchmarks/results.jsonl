@@ -1,0 +1,9 @@
+{"node":"v24.24.0","cpu":"13th Gen Intel(R) Core(TM) i9-13900HX","runs":5}
+{"n":10000,"format":"csv","name":"baseline","median_ms":297,"peak_MiB":98.6,"samples":[{"ms":297,"rss":97.9},{"ms":295,"rss":95.3},{"ms":324,"rss":98.2},{"ms":312,"rss":98.6},{"ms":275,"rss":95.9}]}
+{"n":10000,"format":"csv","name":"current","median_ms":247,"peak_MiB":80.9,"samples":[{"ms":250,"rss":80.2},{"ms":236,"rss":80.9},{"ms":247,"rss":80.2},{"ms":258,"rss":79.8},{"ms":239,"rss":80.2}]}
+{"n":10000,"format":"xlsx","name":"baseline","median_ms":922,"peak_MiB":337,"samples":[{"ms":923,"rss":334.8},{"ms":922,"rss":333.4},{"ms":910,"rss":334.3},{"ms":916,"rss":333.2},{"ms":922,"rss":337}]}
+{"n":10000,"format":"xlsx","name":"current","median_ms":549,"peak_MiB":104,"samples":[{"ms":572,"rss":98.1},{"ms":558,"rss":102.8},{"ms":549,"rss":95.1},{"ms":544,"rss":101.9},{"ms":517,"rss":104}]}
+{"n":100000,"format":"csv","name":"baseline","median_ms":1168,"peak_MiB":319.3,"samples":[{"ms":1188,"rss":319.3},{"ms":1132,"rss":307.7},{"ms":1168,"rss":307.5},{"ms":1140,"rss":309},{"ms":1212,"rss":318.6}]}
+{"n":100000,"format":"csv","name":"current","median_ms":715,"peak_MiB":285.7,"samples":[{"ms":692,"rss":279.9},{"ms":723,"rss":280.4},{"ms":696,"rss":285.7},{"ms":715,"rss":280.2},{"ms":797,"rss":280.9}]}
+{"n":100000,"format":"xlsx","name":"baseline","error":"baseline XLSX limit"}
+{"n":100000,"format":"xlsx","name":"current","median_ms":3084,"peak_MiB":367.7,"samples":[{"ms":3018,"rss":347.4},{"ms":3084,"rss":364.7},{"ms":3121,"rss":332.8},{"ms":2976,"rss":367.7},{"ms":3095,"rss":364.4}]}

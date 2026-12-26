@@ -42,8 +42,10 @@ fn repair_values(
   opts : Options,
   selected : Array[String],
 ) -> Map[Int32, String] raise InputError {
-  let diff = compare_tables(a, b, opts, "历史表", "当前表")
-  guard diff.report.same_multiset && !diff.report.changes.is_empty() else {
+  let base = select_prices(a, opts, "历史表")
+  let now = select_prices(b, opts, "当前表")
+  let index = align(base, now)
+  guard price_index(base, now) is Some(_) else {
     raise Invalid(
       "仅在价格归属变化且价格及次数相同时允许导出。",
     )
@@ -57,9 +59,13 @@ fn repair_values(
   }
   let old_col = field_index(a, opts.price, "历史表")
   let replacements : Map[Int32, String] = Map([])
-  for change in diff.report.changes {
-    if wanted.contains(change.sku) {
-      replacements[change.new_record - 2] = a.rows[change.old_record - 2][old_col]
+  // Selection can extend beyond the details shown in the report.
+  for i, row in now {
+    if wanted.contains(row.0) {
+      let old = index[row.0]
+      if base[old].1 != row.1 {
+        replacements[i] = a.rows[old][old_col]
+      }
     }
   }
   if replacements.length() != selected.length() {

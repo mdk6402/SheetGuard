@@ -16,8 +16,6 @@ type Change
 
 type Comparison
 
-type CsvState
-
 #derive(@json.ToJson)
 type Edit
 
@@ -27,6 +25,8 @@ type Element
 type Interval
 
 type Options
+
+type PriceGroup
 
 #derive(@json.ToJson)
 type PriceLink

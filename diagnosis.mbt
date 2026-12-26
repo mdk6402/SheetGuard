@@ -13,7 +13,7 @@ fn index_keys(
   rows : Array[(String, Int64)],
   source : String,
 ) -> Map[String, Int32] raise InputError {
-  let index : Map[String, Int32] = Map([])
+  let index : Map[String, Int32] = Map([], capacity=rows.length())
   for i, row in rows {
     let id = row.0
     if id.trim().length() == 0 {
@@ -68,6 +68,7 @@ struct Report {
   same_multiset : Bool
   order : String
   total : Int32
+  change_count : Int32
   changes : Array[Change]
 }
 
@@ -76,11 +77,27 @@ fn analyze_aligned(
   before : Array[(String, Int64)],
   after : Array[(String, Int64)],
   by_id : Map[String, Int32],
+  prices : Map[Int64, PriceGroup]?,
+  limit : Int32,
 ) -> Report {
   let changes = []
+  let mut change_count = 0
+  let mut first = 0
+  let mut last = 0
   for i, row in after {
     let old = by_id[row.0]
     if before[old].1 != row.1 {
+      change_count += 1
+      if change_count == 1 {
+        first = i + 2
+      }
+      last = i + 2
+      if prices is Some(groups) {
+        groups[before[old].1].moved = true
+      }
+      if change_count > limit {
+        continue
+      }
       changes.push(Change::{
         sku: row.0,
         old_record: old + 2,
@@ -90,9 +107,9 @@ fn analyze_aligned(
       })
     }
   }
-  let same_multiset = same_prices(before, after)
+  let same_multiset = prices is Some(_)
   let order = price_order(after)
-  let signal : Signal = if changes.is_empty() {
+  let signal : Signal = if change_count == 0 {
     Unchanged
   } else if !same_multiset {
     ValuesChanged
@@ -102,30 +119,64 @@ fn analyze_aligned(
     Permutation
   }
   let interval = if signal == Permutation {
-    local_sort(before, after, changes)
+    local_sort(before, after, first, last)
   } else {
     None
   }
-  { interval, signal, total: after.length(), changes, same_multiset, order, }
+  {
+    interval,
+    signal,
+    total: after.length(),
+    change_count,
+    changes,
+    same_multiset,
+    order,
+  }
 }
 
 ///|
-fn same_prices(
+/// One index verifies the multiset and supplies the destinations for the diagram.
+struct PriceGroup {
+  mut occurrences : Int32
+  mut remaining : Int32
+  mut destination : Int32
+  mut moved : Bool
+  first : Int32
+}
+
+///|
+fn price_index(
   before : Array[(String, Int64)],
   after : Array[(String, Int64)],
-) -> Bool {
+) -> Map[Int64, PriceGroup]? {
   if before.length() != after.length() {
-    return false
+    return None
   }
-  let counts : Map[Int64, Int32] = Map([])
-  for row in before {
-    counts[row.1] = counts.get(row.1).unwrap_or(0) + 1
+  let groups : Map[Int64, PriceGroup] = Map([], capacity=before.length())
+  for i, row in before {
+    match groups.get(row.1) {
+      Some(group) => {
+        group.occurrences += 1
+        group.remaining += 1
+      }
+      None =>
+        groups[row.1] = {
+          occurrences: 1,
+          remaining: 1,
+          destination: 0,
+          moved: false,
+          first: i,
+        }
+    }
   }
-  for row in after {
-    guard counts.get(row.1) is Some(n) && n > 0 else { return false }
-    counts[row.1] = n - 1
+  for i, row in after {
+    guard groups.get(row.1) is Some(group) && group.remaining > 0 else {
+      return None
+    }
+    group.remaining -= 1
+    group.destination = i
   }
-  true
+  Some(groups)
 }
 
 ///|

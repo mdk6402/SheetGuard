@@ -1,5 +1,5 @@
 ///|
-fn report_json(diff : Comparison, limit : Int32) -> Json {
+fn report_json(diff : Comparison) -> Json {
   let r = diff.report
   let status = match r.signal {
     Unchanged => "unchanged"
@@ -16,17 +16,15 @@ fn report_json(diff : Comparison, limit : Int32) -> Json {
     },
     "order": @json.to_json(r.order),
     "same_multiset": @json.to_json(r.same_multiset),
-    "link_count": @json.to_json(diff.flows.links.length()),
-    "price_links": @json.to_json(diff.flows.links.iter().take(limit).collect()),
-    "ambiguous_count": @json.to_json(diff.flows.ambiguous.length()),
-    "ambiguous_prices": @json.to_json(
-      diff.flows.ambiguous.iter().take(limit).collect(),
-    ),
-    "change_count": @json.to_json(r.changes.length()),
-    "changes": @json.to_json(r.changes.iter().take(limit).collect()),
-    "other_count": @json.to_json(diff.other.length()),
-    "other": @json.to_json(diff.other.iter().take(limit).collect()),
-    "skipped_count": @json.to_json(diff.skipped.length()),
-    "skipped": @json.to_json(diff.skipped.iter().take(limit).collect()),
+    "link_count": @json.to_json(diff.flows.link_count),
+    "price_links": @json.to_json(diff.flows.links),
+    "ambiguous_count": @json.to_json(diff.flows.ambiguous_count),
+    "ambiguous_prices": @json.to_json(diff.flows.ambiguous),
+    "change_count": @json.to_json(r.change_count),
+    "changes": @json.to_json(r.changes),
+    "other_count": @json.to_json(diff.other_count),
+    "other": @json.to_json(diff.other),
+    "skipped_count": @json.to_json(diff.skipped_count),
+    "skipped": @json.to_json(diff.skipped),
   }
 }

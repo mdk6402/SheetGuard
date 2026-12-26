@@ -25,7 +25,7 @@ test "JSON keeps totals with no individual records" {
     "a",
     "b",
   )
-  let text = report_json(result, opts.limit).stringify()
+  let text = report_json(result).stringify()
   assert_true(
     text.contains("sorted_permutation") &&
     !text.contains("S01") &&

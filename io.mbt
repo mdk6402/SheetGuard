@@ -62,8 +62,13 @@ fn column(
   let out = []
   for i, fields in table.rows {
     let value = fields[col]
-    let at = "\{name} 第\{i+2}条记录，列 \{table.header[col]}"
-    out.push((fields[key], cents(value, at)))
+    let amount = cents(value, "") catch {
+      Invalid(reason) =>
+        raise Invalid(
+          "\{name} 第\{i+2}条记录，列 \{table.header[col]}\{reason}",
+        )
+    }
+    out.push((fields[key], amount))
   }
   out
 }
