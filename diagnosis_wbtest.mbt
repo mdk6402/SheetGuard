@@ -31,19 +31,36 @@ test "changed price, duplicate keys, repeated prices" {
 
 ///|
 test "price fixtures and independent stock edit" {
-  let base = load_column("baseline.csv", 2)
+  let base = load_column("fixtures/baseline.csv", 2)
   assert_true(
-    diagnose(base, load_column("whole-rows-sorted.csv", 2)) == Unchanged,
+    diagnose(base, load_column("fixtures/whole-rows-sorted.csv", 2)) ==
+    Unchanged,
   )
   assert_true(
-    diagnose(base, load_column("duplicate-key.csv", 2)) == InvalidKeys,
-  )
-  assert_true(diagnose(base, load_column("real-edit.csv", 2)) == ValuesChanged)
-  assert_true(
-    diagnose(base, load_column("suspect.csv", 2)) == SortedPermutation,
+    diagnose(base, load_column("fixtures/duplicate-key.csv", 2)) == InvalidKeys,
   )
   assert_true(
-    diagnose(load_column("baseline.csv", 3), load_column("suspect.csv", 3)) ==
+    diagnose(base, load_column("fixtures/real-edit.csv", 2)) == ValuesChanged,
+  )
+  assert_true(
+    diagnose(base, load_column("fixtures/suspect.csv", 2)) == SortedPermutation,
+  )
+  assert_true(
+    diagnose(
+      load_column("fixtures/baseline.csv", 3),
+      load_column("fixtures/suspect.csv", 3),
+    ) ==
     ValuesChanged,
   )
+}
+
+///|
+test "invalid file, missing fields and overflow report input errors" {
+  assert_true(
+    (Some(load_table("fixtures/missing.csv")) catch { _ => None }) is None,
+  )
+  assert_true((Some(parse_csv("a,b\nx", "input")) catch { _ => None }) is None)
+  let t = parse_csv("SKU,p\n001,2147483648", "input")
+  assert_true((Some(column(t, 1, "input")) catch { _ => None }) is None)
+  assert_true((Some(column(t, 2, "input")) catch { _ => None }) is None)
 }

@@ -4,10 +4,13 @@ package "Ksuserkqy/sheetguard"
 // Values
 
 // Errors
+type InputError
 
 // Types and methods
 #derive(Eq)
 type Signal
+
+type Table
 
 // Type aliases
 
