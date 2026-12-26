@@ -21,6 +21,9 @@ type CsvState
 #derive(@json.ToJson)
 type Edit
 
+#derive(Eq, @json.ToJson)
+type Interval
+
 type Options
 
 type Report

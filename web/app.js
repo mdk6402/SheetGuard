@@ -54,6 +54,11 @@ function run() {
     $('verdict').textContent = verdicts[result.status]
     $('reason').textContent = '价格及出现次数' + (result.same_multiset ? '一致' : '不同') +
       '，当前价格列为' + result.order + '。' + (result.status === 'sorted_permutation' ? '请与调价记录核对，确认是否有意调整。' : '')
+    if (result.interval) {
+      const area = result.interval
+      $('verdict').textContent = '疑似局部' + area.order + '，请复核价格归属'
+      $('reason').textContent += ' 最小候选范围为记录 ' + area.first_record + '–' + area.last_record + '（表头为 1）。'
+    }
     $('total').textContent = result.total
     $('count').textContent = result.change_count
     $('edits').textContent = result.other_count

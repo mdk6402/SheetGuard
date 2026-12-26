@@ -10,6 +10,10 @@ fn report_json(diff : Comparison, limit : Int32) -> Json {
   {
     "status": @json.to_json(status),
     "total": @json.to_json(r.total),
+    "interval": match r.interval {
+      None => @json.null
+      Some(area) => @json.to_json(area)
+    },
     "order": @json.to_json(r.order),
     "same_multiset": @json.to_json(r.same_multiset),
     "change_count": @json.to_json(r.changes.length()),

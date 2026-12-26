@@ -21,6 +21,7 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price
 | 对照文件 | 应看到的判断 |
 | --- | --- |
 | [suspect.csv](fixtures/suspect.csv) | S01、S02、S03、S04、S06 的标价归属改变，标价列呈升序 |
+| [local-sort.csv](fixtures/local-sort.csv) | 最小候选范围为记录 4–6，区间内价格升序 |
 | [whole-rows-sorted.csv](fixtures/whole-rows-sorted.csv) | 整行重新排列，商品和价格依然对应 |
 | [real-edit.csv](fixtures/real-edit.csv) | 标价值发生变化，不能仅用排序解释 |
 | [duplicate-key.csv](fixtures/duplicate-key.csv) | 编号重复，停止推断 |
@@ -29,7 +30,7 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price
 
 ## 离线网页
 
-运行以下命令后，双击 `_build/SheetGuard.html`。页面内含相同的 MoonBit 检测引擎与四份合成对照样例。选择自己的两份文件后，确认列名并点击“开始复核”。文件只在当前页面处理，不需要服务器。各类明细最多显示 10000 项。
+运行以下命令后，双击 `_build/SheetGuard.html`。页面内含相同的 MoonBit 检测引擎与五份合成对照样例。选择自己的两份文件后，确认列名并点击“开始复核”。文件只在当前页面处理，不需要服务器。各类明细最多显示 10000 项。
 
 ```sh
 moon build --release --target js
@@ -62,9 +63,9 @@ node --test scripts/e2e.test.mjs
 
 ## 支持范围
 
-`check` 分别按表头匹配主键和价格，列顺序可不同。默认列名为 `SKU`、`标价_元`，可使用 `--key` 与 `--price` 指定。解析失败时返回非零退出码。CSV 使用 UTF-8（可带 BOM），支持逗号分隔、CRLF、引号内逗号与换行、双引号转义和末尾空字段。跳过空行。表头须非空且唯一，字段数须与表头一致。带换行的字段仍计作一条记录。金额按整数分比较。`69`、`69.0` 和 `69.00` 等值。拒绝负数、千分位、空金额、超过两位的小数或超出 Int64 分值范围的输入。需要可信的历史版本。尚未支持 XLSX 或自动定位局部排序区间。
+`check` 分别按表头匹配主键和价格，列顺序可不同。默认列名为 `SKU`、`标价_元`，可使用 `--key` 与 `--price` 指定。解析失败时返回非零退出码。CSV 使用 UTF-8（可带 BOM），支持逗号分隔、CRLF、引号内逗号与换行、双引号转义和末尾空字段。跳过空行。表头须非空且唯一，字段数须与表头一致。带换行的字段仍计作一条记录。金额按整数分比较。`69`、`69.0` 和 `69.00` 等值。拒绝负数、千分位、空金额、超过两位的小数或超出 Int64 分值范围的输入。需要可信的历史版本。尚未支持 XLSX。
 
-后续会优先支持局部错排定位。修正建议需要保留独立发生的库存及备注修改，并展示逐行预览。
+当两版 SKU 顺序相同、价格和重复次数一致、整列不单调时，检查首末变更之间的连续区间。若区间单调则标出最小候选范围（JSON 中的 `interval`）。实际选区可能更大，不推断多段操作。修正建议需要保留独立发生的库存及备注修改，并展示逐行预览。
 
 ## 许可证
 

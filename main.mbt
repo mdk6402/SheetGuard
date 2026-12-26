@@ -39,6 +39,11 @@ fn show_result(file : String, diff : Comparison, limit : Int32) -> Unit {
   println(
     "  价格及出现次数：\{same}，当前价格列：\{report.order}",
   )
+  if report.interval is Some(area) {
+    println(
+      "  疑似局部\{area.order}：记录 \{area.first_record}–\{area.last_record}，仅为最小候选范围。",
+    )
+  }
   for i, change in report.changes {
     if i >= limit {
       break

@@ -31,6 +31,7 @@ function run(before, after, args = [], code = 0) {
 test('suspected sort and independent modifications match the expected SKU lists', () => {
   const diff = run(base, fixture('suspect.csv'), ['--key', expected.key])
   const wanted = expected['suspect.csv']
+  assert.equal(diff.interval,null)
   assert.equal(diff.status, 'sorted_permutation')
   assert.equal(diff.same_multiset, wanted.标价_元.same_multiset)
   assert.equal(diff.order, '升序')
@@ -46,6 +47,7 @@ test('suspected sort and independent modifications match the expected SKU lists'
 })
 
 test('whole-row sort, manual edit and duplicate key have different outcomes', () => {
+  assert.deepEqual(run(base,fixture('local-sort.csv')).interval,expected['local-sort.csv'])
   const sorted = run(base, fixture('whole-rows-sorted.csv'))
   assert.equal(sorted.status, 'unchanged')
   assert.equal(sorted.change_count + sorted.other_count, 0)
@@ -75,7 +77,7 @@ test('browser bridge matches the CLI and does not need Node file access', () => 
   const read = name => readFileSync(fixture(name),'utf8')
   const input = read('baseline.csv')
   assert.deepEqual(JSON.parse(ctx.SheetGuard.headers(input,'a')),['SKU','商品','标价_元','库存','备注'])
-  for (const name of ['suspect.csv', 'whole-rows-sorted.csv', 'real-edit.csv']) {
+  for (const name of ['suspect.csv', 'local-sort.csv', 'whole-rows-sorted.csv', 'real-edit.csv']) {
     const output = ctx.SheetGuard.compare(input, read(name), 'SKU', '标价_元')
     assert.deepEqual(JSON.parse(output), run(base, fixture(name)))
   }

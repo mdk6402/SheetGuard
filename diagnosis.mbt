@@ -63,6 +63,7 @@ struct Change {
 
 ///|
 struct Report {
+  interval : Interval?
   signal : Signal
   same_multiset : Bool
   order : String
@@ -100,7 +101,12 @@ fn analyze_aligned(
   } else {
     Permutation
   }
-  { signal, total: after.length(), changes, same_multiset, order, }
+  let interval = if signal == Permutation {
+    local_sort(before, after, changes)
+  } else {
+    None
+  }
+  { interval, signal, total: after.length(), changes, same_multiset, order, }
 }
 
 ///|
