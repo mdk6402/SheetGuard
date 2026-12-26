@@ -14,6 +14,7 @@ suberror InputError {
 
 ///|
 struct Table {
+  columns : Map[String, Int32]
   header : Array[String]
   rows : Array[Array[String]]
 }
@@ -71,16 +72,7 @@ fn field_index(
   title : String,
   name : String,
 ) -> Int32 raise InputError {
-  let mut found = -1
-  for i, col in table.header {
-    if col == title {
-      if found >= 0 {
-        raise Invalid("\{name} 重复列名：\{title}")
-      }
-      found = i
-    }
-  }
-  if found < 0 {
+  guard table.columns.get(title) is Some(found) else {
     raise Invalid("\{name} 缺少列：\{title}")
   }
   found
