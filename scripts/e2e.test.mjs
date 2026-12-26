@@ -83,3 +83,17 @@ test('browser bridge matches the CLI and does not need Node file access', () => 
   }
   assert.match(JSON.parse(ctx.SheetGuard.compare(input, read('duplicate-key.csv'), 'SKU', '标价_元')).error,/重复/)
 })
+
+test('confirmed browser export survives a full recheck and preserves independent edits', () => {
+  const ctx = {document: {}}
+  runInNewContext(readFileSync(cli,'utf8'),ctx)
+  const a = readFileSync(base,'utf8')
+  const b = readFileSync(fixture('suspect.csv'),'utf8')
+  const keys = expected['suspect.csv'].标价_元.changed_keys
+  const {csv} = JSON.parse(ctx.SheetGuard.exportCopy(a,b,'SKU','标价_元',keys))
+  const result = JSON.parse(ctx.SheetGuard.compare(a,csv,'SKU','标价_元'))
+  assert.equal(result.status,'unchanged')
+  assert.deepEqual(result.other.map(x => [x.sku,x.new_value]),[['S02','16'],['S06','换包装']])
+  const risky = b.replace('换包装','=1+1')
+  assert.match(JSON.parse(ctx.SheetGuard.exportCopy(a,risky,'SKU','标价_元',keys)).error,/公式/)
+})

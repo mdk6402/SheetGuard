@@ -37,12 +37,21 @@
         <div class="details">
           <div id="tabs"><button id="prices" aria-pressed="true">价格变化</button><button id="others" aria-pressed="false">其他修改</button></div>
           <div class="scroll"><table><thead id="cols"></thead><tbody id="rows"></tbody></table></div>
+          <button id="preview" hidden>预览价格修复</button>
           <p id="foot"></p><button id="more" hidden>显示更多</button>
         </div>
       </div>
     </section>
   </div>
 </main>
+<dialog aria-labelledby="dialogTitle" id="review">
+  <h2 id="dialogTitle">预览价格修复</h2>
+  <p>以当前表为底稿。仅勾选确认要恢复历史标价的商品，其他字段保持当前值。</p>
+  <label><input id="all" type="checkbox"> 选择全部价格变化</label>
+  <div class="scroll"><table><thead><tr><th>恢复</th><th>商品编号</th><th>当前价</th><th>拟恢复为</th></tr></thead><tbody id="pick"></tbody></table></div>
+  <p role="status" id="warning"></p>
+  <div class="pair"><button id="cancel">取消</button><button class="primary" disabled id="save">确认并下载 CSV 副本</button></div>
+</dialog>
 <script>/*CORE*/</script>
 <script>const samples = /*DATA*/;
 /*APP*/</script>

@@ -13,6 +13,11 @@ function decode(raw) {
   return data
 }
 function reset(message, error = false) {
+  $('rows').replaceChildren()
+  $('cols').replaceChildren()
+  $('pick').replaceChildren()
+  $('review').close()
+  $('foot').textContent = ''
   result = null
   $('report').hidden = true
   $('empty').hidden = false
@@ -59,6 +64,7 @@ function run() {
       $('verdict').textContent = '疑似局部' + area.order + '，请复核价格归属'
       $('reason').textContent += ' 最小候选范围为记录 ' + area.first_record + '–' + area.last_record + '（表头为 1）。'
     }
+    $('preview').hidden = !result.same_multiset || !result.change_count || result.change_count > result.changes.length
     $('total').textContent = result.total
     $('count').textContent = result.change_count
     $('edits').textContent = result.other_count
@@ -130,3 +136,57 @@ $('others').onclick = () => { visible = 50; showOther = true; renderRows() }
 $('more').onclick = () => { visible += 50; renderRows() }
 $('demo').value = 'suspect'
 demo()
+
+const selected = new Set()
+function updateSelection() {
+  const complete = selected.size === result.change_count
+  $('save').disabled = !selected.size
+  $('all').checked = complete
+  $('all').indeterminate = selected.size > 0 && !complete
+  $('warning').textContent = !selected.size ? '尚未选择商品。' :
+    '将恢复 ' + selected.size + ' 项。' + (complete ? '请确认基准价格仍然有效。' : '部分恢复可能改变价格总和与出现次数，请逐项复核。')
+}
+$('preview').onclick = () => {
+  selected.clear()
+  $('pick').replaceChildren()
+  for (const item of result.changes) {
+    const row = $('pick').insertRow()
+    const input = document.createElement('input')
+    input.type = 'checkbox'
+    input.setAttribute('aria-label','恢复 ' + item.sku)
+    input.onchange = () => {
+      if (input.checked) selected.add(item.sku)
+      else selected.delete(item.sku)
+      updateSelection()
+    }
+    row.insertCell().append(input)
+    for (const text of [item.sku, item.new_value, item.old_value]) row.insertCell().textContent = text
+  }
+  updateSelection()
+  $('review').showModal()
+}
+$('all').onchange = () => {
+  selected.clear()
+  const checked = $('all').checked
+  if (checked) for (const item of result.changes) selected.add(item.sku)
+  for (const box of $('pick').querySelectorAll('input')) box.checked = checked
+  updateSelection()
+}
+$('review').onclose = () => {
+  selected.clear()
+  $('pick').replaceChildren()
+  $('warning').textContent = ''
+}
+$('cancel').onclick = () => $('review').close()
+$('save').onclick = () => {
+  try {
+    const {csv} = decode(SheetGuard.exportCopy(before,after,$('key').value,$('price').value,[...selected]))
+    const address = URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}))
+    const link = document.createElement('a')
+    link.href = address
+    link.download = 'SheetGuard-reviewed-' + Date.now() + '.csv'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(address),30000)
+    $('review').close()
+  } catch (e) { $('warning').textContent = e.message }
+}
