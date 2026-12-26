@@ -14,7 +14,12 @@ type InputError
 #derive(@json.ToJson)
 type Change
 
+type Comparison
+
 type CsvState
+
+#derive(@json.ToJson)
+type Edit
 
 type Options
 

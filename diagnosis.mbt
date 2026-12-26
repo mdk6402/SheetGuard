@@ -2,7 +2,6 @@
 /// 按稳定主键对齐，after 为当前表中实际出现的顺序。每列单独检验。
 #derive(Eq)
 enum Signal {
-  InvalidKeys
   Unchanged
   ValuesChanged
   Permutation
@@ -72,11 +71,11 @@ struct Report {
 }
 
 ///|
-fn analyze(
+fn analyze_aligned(
   before : Array[(String, Int64)],
   after : Array[(String, Int64)],
-) -> Report raise InputError {
-  let by_id = align(before, after)
+  by_id : Map[String, Int32],
+) -> Report {
   let changes = []
   for i, row in after {
     let old = by_id[row.0]
@@ -102,15 +101,6 @@ fn analyze(
     Permutation
   }
   { signal, total: after.length(), changes, same_multiset, order, }
-}
-
-///|
-fn diagnose(
-  before : Array[(String, Int64)],
-  after : Array[(String, Int64)],
-) -> Signal {
-  let report = analyze(before, after) catch { _ => return InvalidKeys }
-  report.signal
 }
 
 ///|

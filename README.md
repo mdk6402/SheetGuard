@@ -14,7 +14,7 @@ moon test
 moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price 标价_元
 ```
 
-[基准表](fixtures/baseline.csv)里，电脑包的价格是 69 元，[待复核表](fixtures/suspect.csv)里却成了 35 元。两份表的标价总和都是 394 元。运行示例可以看到 5 个商品的价格发生变化，以及一处独立的库存修改。
+[基准表](fixtures/baseline.csv)里，电脑包的价格是 69 元，[待复核表](fixtures/suspect.csv)里却成了 35 元。两份表的标价总和都是 394 元。运行示例可以看到 5 个商品的价格发生变化，另有 S02 库存从 8 改为 16、S06 备注新增“换包装”。工具会对两表共有的其他列按 SKU 比较原始文本，单独列出变化。仅一表存在的列会标记为未比较。
 
 | 对照文件 | 应看到的判断 |
 | --- | --- |

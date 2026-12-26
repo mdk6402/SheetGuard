@@ -47,14 +47,6 @@ fn column(
 }
 
 ///|
-fn load_column(
-  path : String,
-  col : Int32,
-) -> Array[(String, Int64)] raise InputError {
-  column(load_table(path), col, path)
-}
-
-///|
 fn field_index(
   table : Table,
   title : String,

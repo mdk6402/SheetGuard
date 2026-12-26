@@ -1,7 +1,7 @@
 ///|
-fn show_result(file : String, report : Report) -> Unit {
+fn show_result(file : String, diff : Comparison) -> Unit {
+  let report = diff.report
   let verdict = match report.signal {
-    InvalidKeys => "主键重复或两表键集不同，停止推断"
     Unchanged => "价格与商品仍对应"
     ValuesChanged => "价格值发生变化"
     SortedPermutation =>
@@ -20,29 +20,36 @@ fn show_result(file : String, report : Report) -> Unit {
       "  \{change.sku}  \{change.old_value} → \{change.new_value}（记录 \{change.old_record} → \{change.new_record}）",
     )
   }
+  for field in diff.skipped {
+    println("  未比较：\{field}")
+  }
+  if !diff.other.is_empty() {
+    println(
+      "  其他字段变化 \{diff.other.length()} 项，请单独复核并保留：",
+    )
+    for edit in diff.other {
+      println(
+        "  \{edit.sku}  \{edit.field}  「\{edit.old_value}」→「\{edit.new_value}」",
+      )
+    }
+  }
 }
 
 ///|
 fn demo() -> Unit raise InputError {
-  let base = load_column("fixtures/baseline.csv", 2)
+  let base = load_table("fixtures/baseline.csv")
+  let opts = options([][:])
   for
     file in [
       "suspect.csv", "whole-rows-sorted.csv", "real-edit.csv", "duplicate-key.csv",
     ] {
-    let now = load_column("fixtures/" + file, 2)
-    let report = analyze(base, now) catch {
+    let now = load_table("fixtures/" + file)
+    let result = compare_tables(base, now, opts, "baseline.csv", file) catch {
       Invalid(reason) => {
         println("\{file}  \{reason}，停止推断")
         continue
       }
     }
-    show_result(file, report)
-  }
-  if diagnose(
-      load_column("fixtures/baseline.csv", 3),
-      load_column("fixtures/suspect.csv", 3),
-    ) ==
-    ValuesChanged {
-    println("库存另有数值修改，请单独保留。")
+    show_result(file, result)
   }
 }

@@ -24,7 +24,7 @@ test "same prices, different owners" {
 test "changed price, duplicate keys, repeated prices" {
   let a = [("X", 9L), ("Y", 7L), ("Z", 7L)]
   assert_true(diagnose(a, [("X", 7L), ("Y", 7L), ("Z", 10L)]) == ValuesChanged)
-  assert_true(diagnose(a, [("X", 7L), ("X", 7L), ("Z", 9L)]) == InvalidKeys)
+  assert_true(invalid_keys(a, [("X", 7L), ("X", 7L), ("Z", 9L)]))
   assert_true(
     diagnose(a, [("X", 7L), ("Y", 7L), ("Z", 9L)]) == SortedPermutation,
   )
@@ -38,9 +38,7 @@ test "price fixtures and independent stock edit" {
     diagnose(base, load_column("fixtures/whole-rows-sorted.csv", 2)) ==
     Unchanged,
   )
-  assert_true(
-    diagnose(base, load_column("fixtures/duplicate-key.csv", 2)) == InvalidKeys,
-  )
+  assert_true(invalid_keys(base, load_column("fixtures/duplicate-key.csv", 2)))
   assert_true(
     diagnose(base, load_column("fixtures/real-edit.csv", 2)) == ValuesChanged,
   )
@@ -94,8 +92,8 @@ test "reject empty, duplicate, added and missing keys without positional fallbac
       [("001", 10L)],
       [("001", 10L), ("1", 20L), ("X", 30L)],
     ] {
-    assert_true(diagnose(a, b) == InvalidKeys)
-    assert_true(diagnose(b, a) == InvalidKeys)
+    assert_true(invalid_keys(a, b))
+    assert_true(invalid_keys(b, a))
   }
   let error = try {
     ignore(align(a, [("1", 1L), ("1", 2L)]))
@@ -139,4 +137,39 @@ test "distinguish descending duplicates from changed counts and equal totals" {
   )
   assert_true(analyze(a, a).order == "非单调")
   assert_true(price_order([("A", 7L), ("B", 7L)]) == "全部相同")
+}
+
+///|
+fn load_column(
+  path : String,
+  col : Int32,
+) -> Array[(String, Int64)] raise InputError {
+  column(load_table(path), col, path)
+}
+
+///|
+fn analyze(
+  before : Array[(String, Int64)],
+  after : Array[(String, Int64)],
+) -> Report raise InputError {
+  analyze_aligned(before, after, align(before, after))
+}
+
+///|
+fn diagnose(
+  before : Array[(String, Int64)],
+  after : Array[(String, Int64)],
+) -> Signal raise InputError {
+  analyze(before, after).signal
+}
+
+///|
+fn invalid_keys(
+  before : Array[(String, Int64)],
+  after : Array[(String, Int64)],
+) -> Bool {
+  ignore(align(before, after)) catch {
+    _ => return true
+  }
+  false
 }
