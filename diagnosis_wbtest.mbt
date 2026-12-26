@@ -80,3 +80,26 @@ test "custom headers are matched independently and keys stay textual" {
   let invalid = ["--price", "SKU"]
   assert_true((Some(options(invalid[:])) catch { _ => None }) is None)
 }
+
+///|
+test "reject empty, duplicate, added and missing keys without positional fallback" {
+  let a = [("001", 10), ("1", 20)]
+  assert_true(diagnose(a, a.rev()) == Unchanged)
+  for
+    b in [
+      [(" ", 10), ("1", 20)],
+      [("001", 10), ("001", 20)],
+      [("001", 10)],
+      [("001", 10), ("1", 20), ("X", 30)],
+    ] {
+    assert_true(diagnose(a, b) == InvalidKeys)
+    assert_true(diagnose(b, a) == InvalidKeys)
+  }
+  let error = try {
+    ignore(align(a, [("1", 1), ("1", 2)]))
+    ""
+  } catch {
+    Invalid(s) => s
+  }
+  assert_true(error.contains("第3条") && error.contains("第2条"))
+}
