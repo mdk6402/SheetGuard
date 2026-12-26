@@ -28,6 +28,14 @@ type Interval
 
 type Options
 
+#derive(@json.ToJson)
+type PriceLink
+
+type PriceLinks
+
+#derive(@json.ToJson)
+type RepeatedPrice
+
 type Report
 
 #derive(Eq)

@@ -26,6 +26,7 @@
         <option value="">选择合成样例</option>
         <option value="suspect">价格列被单独排序</option>
         <option value="xlsx">XLSX · 多工作表</option>
+        <option value="duplicate-price-after">重复价格 · 来源不唯一</option>
         <option value="local-sort">局部价格排序</option>
         <option value="whole-rows-sorted">整行重新排序</option>
         <option value="real-edit">单个商品调价</option>
@@ -38,8 +39,21 @@
         <div class="banner" id="banner"><div id="tag"></div><h2 id="verdict"></h2><p id="reason"></p></div>
         <div class="stats"><div>商品总数<b id="total"></b></div><div>价格变化<b id="count"></b></div><div>其他字段变化<b id="edits"></b></div></div>
         <div class="details">
-          <div id="tabs"><button id="prices" aria-pressed="true">价格变化</button><button id="others" aria-pressed="false">其他修改</button></div>
-          <div class="scroll"><table><thead id="cols"></thead><tbody id="rows"></tbody></table></div>
+          <div id="tabs"><button id="flow" aria-pressed="false">价格错位图</button><button id="prices" aria-pressed="true">价格变化</button><button id="others" aria-pressed="false">其他修改</button></div>
+          <div id="chart" hidden>
+            <div id="diagram">
+              <div class="flowHeads"><span>历史表</span><span>同一金额 →</span><span>当前表</span></div>
+              <div class="links">
+                <div id="historical"></div>
+                <svg id="tracks" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <div id="present"></div>
+              </div>
+              <p id="flowHint" role="status"></p>
+              <div id="pager" hidden><button id="back">上一页</button><span id="pageNo"></span><button id="next">下一页</button></div>
+            </div>
+            <p id="ambiguous" hidden></p>
+          </div>
+          <div class="scroll" id="detailTable"><table><thead id="cols"></thead><tbody id="rows"></tbody></table></div>
           <button id="preview" hidden>预览价格修复</button>
           <p id="foot"></p><button id="more" hidden>显示更多</button>
         </div>
@@ -57,5 +71,6 @@
 </dialog>
 <script>/*CORE*/</script>
 <script>const samples = /*DATA*/;
+/*FLOW*/
 /*APP*/</script>
 </html>

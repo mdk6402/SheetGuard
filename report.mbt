@@ -16,6 +16,12 @@ fn report_json(diff : Comparison, limit : Int32) -> Json {
     },
     "order": @json.to_json(r.order),
     "same_multiset": @json.to_json(r.same_multiset),
+    "link_count": @json.to_json(diff.flows.links.length()),
+    "price_links": @json.to_json(diff.flows.links.iter().take(limit).collect()),
+    "ambiguous_count": @json.to_json(diff.flows.ambiguous.length()),
+    "ambiguous_prices": @json.to_json(
+      diff.flows.ambiguous.iter().take(limit).collect(),
+    ),
     "change_count": @json.to_json(r.changes.length()),
     "changes": @json.to_json(r.changes.iter().take(limit).collect()),
     "other_count": @json.to_json(diff.other.length()),

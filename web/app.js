@@ -13,6 +13,7 @@ function decode(raw) {
   return data
 }
 function reset(message, error = false) {
+  for (const id of ['historical','tracks','present','flowHint','ambiguous']) $(id).replaceChildren()
   $('rows').replaceChildren()
   $('cols').replaceChildren()
   $('pick').replaceChildren()
@@ -26,8 +27,6 @@ function reset(message, error = false) {
 }
 function renderRows() {
   const items = showOther ? result.other : result.changes
-  $('prices').setAttribute('aria-pressed', !showOther)
-  $('others').setAttribute('aria-pressed', showOther)
   const header = document.createElement('tr')
   for (const title of [$('key').value, showOther ? '字段' : '记录号（旧 → 新）', '历史值', '当前值']) {
     const cell = document.createElement('th')
@@ -68,9 +67,9 @@ function run() {
     $('total').textContent = result.total
     $('count').textContent = result.change_count
     $('edits').textContent = result.other_count
-    showOther = !result.change_count && !!result.other_count
-    visible = 50
-    renderRows()
+    flowPage = 0
+    $('flow').hidden = !result.link_count && !result.ambiguous_count
+    view(!$('flow').hidden ? 'flow' : !result.change_count && result.other_count ? 'others' : 'prices')
   } catch (e) { reset(e.message, true) }
 }
 function clearFields() {
@@ -173,9 +172,10 @@ function demo() {
     if (!$('run').disabled) run()
     return
   }
-  $('oldName').textContent = 'baseline.csv'
+  const baseline = id === 'duplicate-price-after' ? 'duplicate-price-before' : 'baseline'
+  $('oldName').textContent = baseline + '.csv'
   $('currentName').textContent = id + '.csv'
-  prepare(samples.baseline,samples[id])
+  prepare(samples[baseline],samples[id])
   run()
 }
 $('old').onchange = $('current').onchange = loadLocal
@@ -183,8 +183,11 @@ $('key').onchange = $('price').onchange = () => reset('列名已更新，请重�
 $('clear').onclick = () => { $('demo').value = ''; demo() }
 $('run').onclick = run
 $('demo').onchange = demo
-$('prices').onclick = () => { visible = 50; showOther = false; renderRows() }
-$('others').onclick = () => { visible = 50; showOther = true; renderRows() }
+$('flow').onclick = () => view('flow')
+$('back').onclick = () => { flowPage--; drawFlow() }
+$('next').onclick = () => { flowPage++; drawFlow() }
+$('prices').onclick = () => view('prices')
+$('others').onclick = () => view('others')
 $('more').onclick = () => { visible += 50; renderRows() }
 $('demo').value = 'suspect'
 demo()

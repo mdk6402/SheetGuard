@@ -127,3 +127,16 @@ test('XLSX, mixed inputs, independent sheet selectors and invalid workbooks', t 
   assert.equal(checked.status,'unchanged')
   assert.deepEqual(checked.other,expectedReport.other)
 })
+
+test('price map connects only uniquely matched prices, even when detail is truncated', () => {
+  const diff = run(base,fixture('suspect.csv'))
+  assert.deepEqual(diff.price_links.map(f=>[f.amount,f.from_sku,f.to_sku]),expected.price_links)
+  const a = fixture('duplicate-price-before.csv'), b = fixture('duplicate-price-after.csv')
+  const {ambiguous_prices,link_count} = run(a,b)
+  assert.deepEqual({ambiguous_prices,link_count},expected['duplicate-price-after.csv'])
+  const summary = run(a,b,['--limit','0'])
+  assert.equal(summary.ambiguous_count,1)
+  assert.deepEqual(summary.price_links,[])
+  assert.deepEqual(summary.ambiguous_prices,[])
+  assert.equal(run(base,fixture('real-edit.csv')).link_count,0)
+})

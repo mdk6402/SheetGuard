@@ -9,6 +9,7 @@ struct Edit {
 
 ///|
 struct Comparison {
+  flows : PriceLinks
   report : Report
   other : Array[Edit]
   skipped : Array[String]
@@ -58,5 +59,5 @@ fn compare_tables(
       }
     }
   }
-  { report, other, skipped, }
+  { flows: price_links(a, b, opts, base, now, report), report, other, skipped, }
 }
