@@ -19,29 +19,6 @@ struct Table {
 }
 
 ///|
-fn parse_csv(text : String, name : String) -> Table raise InputError {
-  let lines : Array[Array[String]] = []
-  for i, line in text.split("\n").collect() {
-    let raw = line.trim_end(chars="\r")
-    if raw.length() == 0 {
-      continue
-    }
-    if raw.contains("\"") {
-      raise Invalid("\{name} 第\{i+1}行：暂不支持引号")
-    }
-    let fields = raw.split(",").map(x => x.to_owned()).collect()
-    if lines.length() > 0 && fields.length() != lines[0].length() {
-      raise Invalid("\{name} 第\{i+1}行：列数与表头不一致")
-    }
-    lines.push(fields)
-  }
-  guard lines.length() > 1 else {
-    raise Invalid("\{name} 缺少表头或数据")
-  }
-  { header: lines[0], rows: lines[1:].to_owned(), }
-}
-
-///|
 fn load_table(path : String) -> Table raise InputError {
   guard read_text(path) is Some(text) else {
     raise Invalid("无法读取 UTF-8 文件：\{path}")
