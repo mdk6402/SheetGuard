@@ -27,6 +27,15 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.csv --key SKU --price
 
 添加 `--format json` 可输出机器可读的报告，金额使用两位小数字符串。`status` 区分 `unchanged`、`values_changed`、`permutation` 和 `sorted_permutation`。输入错误写入标准错误流，检查成功返回 0，即使有待复核项。两种报告每类默认显示 20 条明细，`--limit 0` 仅显示摘要，最多可设 10000。文本模式会列出省略数量，JSON 中的计数为截断前的总数。明细可能包含业务信息，请勿直接公开日志。
 
+## 离线网页
+
+运行以下命令后，双击 `_build/SheetGuard.html`。页面内含相同的 MoonBit 检测引擎与四份合成对照样例。选择自己的两份文件后，确认列名并点击“开始复核”。文件只在当前页面处理，不需要服务器。各类明细最多显示 10000 项。
+
+```sh
+moon build --release --target js
+node scripts/build-web.mjs
+```
+
 ## Windows 环境
 
 如果其他程序附带的旧版 Node.js 排在 PATH 前面，在项目根目录运行 `./scripts/activate.ps1`，让当前 PowerShell 窗口优先选用 Node.js 24。若 24 版尚未加入 PATH，可将其 node.exe 的完整路径写入本机的 `private/node24.txt`。脚本仅调整当前窗口。已验证 MoonBit 0.1.20261218、moonc 1.0.0-rc3 和 Node.js 24.24.0。

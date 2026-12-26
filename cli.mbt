@@ -81,6 +81,9 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
 
 ///|
 fn main {
+  if register_web(web_headers, web_compare) {
+    return
+  }
   run_cli(args().iter().collect()) catch {
     Invalid(message) => fail_cli(display(message))
   }

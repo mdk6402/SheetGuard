@@ -31,4 +31,5 @@ jobs:
       - name: Exercise the release CLI
         run: |
           moon build --release --target js --deny-warn
+          node scripts/build-web.mjs
           node --test scripts/e2e.test.mjs

@@ -1,0 +1,127 @@
+'use strict'
+const $ = id => document.getElementById(id)
+let before = '', after = '', result, showOther = false, visible = 50, revision = 0
+const verdicts = {
+  unchanged: '商品与价格仍然对应',
+  values_changed: '价格有变化，单靠排序无法解释',
+  permutation: '价格归属发生变化，请复核',
+  sorted_permutation: '疑似单列排序，请复核价格归属'
+}
+function decode(raw) {
+  const data = JSON.parse(raw)
+  if (data.error) throw Error(data.error)
+  return data
+}
+function reset(message, error = false) {
+  result = null
+  $('report').hidden = true
+  $('empty').hidden = false
+  $('empty').textContent = message
+  $('empty').className = error ? 'error' : ''
+}
+function renderRows() {
+  const items = showOther ? result.other : result.changes
+  $('prices').setAttribute('aria-pressed', !showOther)
+  $('others').setAttribute('aria-pressed', showOther)
+  const header = document.createElement('tr')
+  for (const title of [$('key').value, showOther ? '字段' : '记录号（旧 → 新）', '历史值', '当前值']) {
+    const cell = document.createElement('th')
+    cell.textContent = title
+    header.append(cell)
+  }
+  $('cols').replaceChildren(header)
+  $('rows').replaceChildren()
+  for (const item of items.slice(0, visible)) {
+    const row = $('rows').insertRow()
+    const location = showOther ? item.field : item.old_record + ' → ' + item.new_record
+    for (const value of [item.sku,location,item.old_value,item.new_value]) {
+      row.insertCell().textContent = value === '' ? '（空）' : value
+    }
+  }
+  const total = showOther ? result.other_count : result.change_count
+  const note = total ? '已显示 ' + Math.min(visible,items.length) + ' / ' + total + ' 项' : '没有这类变化'
+  $('foot').textContent = note + (total > items.length ? ' · 最多展示 10000 项' : '') +
+    (result.skipped_count ? ' · 未比较：' + result.skipped.join('、') : '')
+  $('more').hidden = visible >= items.length
+}
+function run() {
+  try {
+    result = decode(SheetGuard.compare(before,after,$('key').value,$('price').value))
+    $('report').hidden = false
+    $('empty').hidden = true
+    $('tag').textContent = ($('demo').value ? '合成样例' : '本地文件') + '  /  复核结果'
+    $('banner').dataset.status = result.status
+    $('verdict').textContent = verdicts[result.status]
+    $('reason').textContent = '价格及出现次数' + (result.same_multiset ? '一致' : '不同') +
+      '，当前价格列为' + result.order + '。' + (result.status === 'sorted_permutation' ? '请与调价记录核对，确认是否有意调整。' : '')
+    $('total').textContent = result.total
+    $('count').textContent = result.change_count
+    $('edits').textContent = result.other_count
+    showOther = !result.change_count && !!result.other_count
+    visible = 50
+    renderRows()
+  } catch (e) { reset(e.message, true) }
+}
+function clearFields() {
+  $('key').replaceChildren()
+  $('price').replaceChildren()
+  $('run').disabled = true
+  before = after = ''
+}
+function prepare(a,b) {
+  clearFields()
+  const old = decode(SheetGuard.headers(a,'历史表'))
+  const current = new Set(decode(SheetGuard.headers(b,'当前表')))
+  const names = old.filter(x => current.has(x))
+  if (names.length < 2) throw Error('两表至少需要两个同名字段作为主键与价格列。')
+  for (const id of ['key','price']) {
+    for (const name of names) $(id).add(new Option(name,name))
+  }
+  $('key').value = names.includes('SKU') ? 'SKU' : names[0]
+  $('price').value = names.find(n => n !== $('key').value && /价格|单价|标价|price/i.test(n)) || names.find(n => n !== $('key').value)
+  before = a
+  after = b
+  $('run').disabled = false
+  reset('请确认主键与价格列后开始复核。')
+}
+async function read(file) {
+  const bytes = await file.arrayBuffer()
+  try { return new TextDecoder('utf-8',{fatal:true}).decode(bytes) }
+  catch { throw Error(file.name + ' 不是有效的 UTF-8 文件。') }
+}
+async function loadLocal() {
+  const version = ++revision
+  $('demo').value = ''
+  clearFields()
+  const files = ['old','current'].map(id => {
+    const file = $(id).files[0]
+    $(id+'Name').textContent = file?.name || '选择 CSV 文件'
+    return file
+  })
+  if (!files.every(Boolean)) return reset('请选择两份 CSV 文件，或加载样例。')
+  reset('正在读取文件…')
+  try {
+    const data = await Promise.all(files.map(read))
+    if (version === revision) prepare(...data)
+  } catch (e) { if (version === revision) reset(e.message,true) }
+}
+function demo() {
+  revision++
+  $('old').value = $('current').value = ''
+  const id = $('demo').value
+  if (!id) return loadLocal()
+  $('oldName').textContent = 'baseline.csv'
+  $('currentName').textContent = id + '.csv'
+  prepare(samples.baseline,samples[id])
+  run()
+}
+$('old').onchange = $('current').onchange = loadLocal
+$('key').onchange = $('price').onchange = () => reset('列名已更新，请重新复核。')
+$('clear').onclick = () => { $('demo').value = ''; demo() }
+$('run').onclick = run
+$('demo').onchange = demo
+$('prices').onclick = () => { visible = 50; showOther = false; renderRows() }
+$('others').onclick = () => { visible = 50; showOther = true; renderRows() }
+$('more').onclick = () => { visible += 50; renderRows() }
+$('demo').value = 'suspect'
+demo()

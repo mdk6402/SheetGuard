@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>SheetGuard · 价格表复核</title>
+<style>/*STYLE*/</style>
+<header><div class="bar">
+  <strong><svg width="32" height="36" viewBox="0 0 32 36" aria-hidden="true"><path fill="#166751" d="M2 5 16 0l14 5v12q0 11-14 18Q2 28 2 17Z"/><path fill="none" stroke="#ecffeb" stroke-width="2" d="M8 10h16M8 15h12M10 21l4 4 9-9"/></svg> SheetGuard</strong>
+  <span class="local">●　仅在本机处理</span>
+</div></header>
+<main>
+  <div class="head"><h1>价格表复核</h1><button id="clear">清空数据</button></div>
+  <div class="layout">
+    <aside>
+      <h2>选择数据</h2>
+      <label>历史表 · 可信版本<input type="file" accept=".csv,text/csv" id="old"><span class="file" id="oldName">选择文件</span></label>
+      <label>当前表 · 待发布<input type="file" accept=".csv,text/csv" id="current"><span class="file" id="currentName">选择文件</span></label>
+      <div class="pair"><label>主键列<select id="key"></select></label><label>价格列<select id="price"></select></label></div>
+      <button class="primary" id="run">开始复核</button>
+      <p class="hint">仅支持 UTF-8 CSV。原文件保持不变。</p>
+      <hr>
+      <label>用样例体验<select id="demo">
+        <option value="">选择合成样例</option>
+        <option value="suspect">价格列被单独排序</option>
+        <option value="whole-rows-sorted">整行重新排序</option>
+        <option value="real-edit">单个商品调价</option>
+        <option value="duplicate-key">商品编号重复</option>
+      </select></label>
+    </aside>
+    <section aria-live="polite">
+      <div id="empty">请选择两份 CSV 文件，或加载样例。</div>
+      <div id="report" hidden>
+        <div class="banner" id="banner"><div id="tag"></div><h2 id="verdict"></h2><p id="reason"></p></div>
+        <div class="stats"><div>商品总数<b id="total"></b></div><div>价格变化<b id="count"></b></div><div>其他字段变化<b id="edits"></b></div></div>
+        <div class="details">
+          <div id="tabs"><button id="prices" aria-pressed="true">价格变化</button><button id="others" aria-pressed="false">其他修改</button></div>
+          <div class="scroll"><table><thead id="cols"></thead><tbody id="rows"></tbody></table></div>
+          <p id="foot"></p><button id="more" hidden>显示更多</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>/*CORE*/</script>
+<script>const samples = /*DATA*/;
+/*APP*/</script>
+</html>

@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs'
@@ -66,4 +67,17 @@ test('external paths, header reordering, decimal prices, UTF-8 and invalid data'
   assert.match(run(a,b,args,2), /第2条.*价格.*两位小数/)
   writeFileSync(b, new Uint8Array([0xff,0xff]))
   assert.match(run(a,b,args,2), /UTF-8/)
+})
+
+test('browser bridge matches the CLI and does not need Node file access', () => {
+  const ctx = {document: {}}
+  runInNewContext(readFileSync(cli, 'utf8'), ctx)
+  const read = name => readFileSync(fixture(name),'utf8')
+  const input = read('baseline.csv')
+  assert.deepEqual(JSON.parse(ctx.SheetGuard.headers(input,'a')),['SKU','商品','标价_元','库存','备注'])
+  for (const name of ['suspect.csv', 'whole-rows-sorted.csv', 'real-edit.csv']) {
+    const output = ctx.SheetGuard.compare(input, read(name), 'SKU', '标价_元')
+    assert.deepEqual(JSON.parse(output), run(base, fixture(name)))
+  }
+  assert.match(JSON.parse(ctx.SheetGuard.compare(input, read('duplicate-key.csv'), 'SKU', '标价_元')).error,/重复/)
 })
