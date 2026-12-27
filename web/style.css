@@ -182,3 +182,17 @@ b{font-size:clamp(18px,5.4vw,24px)}
   aside:has(.folded) h2{padding-bottom:0;border:0}
   #setup.folded{display:none}
 }
+
+.filterLine,.searchBox{display:flex;align-items:center;gap:10px}
+.filterLine select{width:clamp(112px,24%,185px);margin:0;height:40px}
+.searchBox{flex:1;min-width:0;gap:8px;border:1px solid #cfdcda;border-radius:8px;padding:0 12px;height:40px;color:var(--muted)}
+.searchBox:focus-within{border-color:var(--green);box-shadow:0 0 0 3px #08745714}
+#query{outline:none;background:none;border:none;padding:0;width:100%;min-width:0;height:100%;color:var(--ink)}
+#resetFilters{font-size:13px;height:40px}
+#matches{margin:10px 0;color:var(--green);font-size:13px}
+#matches:empty{margin-top:14px}
+@media(max-width:620px){
+  .filterLine{flex-wrap:wrap;gap:8px}
+  .searchBox{flex-basis:100%}
+  .filterLine select{flex:1;min-width:0}
+}

@@ -94,6 +94,8 @@ function view(mode) {
   for (const id of ['flow','prices','others']) $(id).setAttribute('aria-pressed',id===mode)
   $('chart').hidden = !chart
   $('detailTable').hidden = chart
+  cancelFilter()
+  $('filters').hidden = chart
   flowRequest++
   details.clear()
   if (chart) drawFlow()

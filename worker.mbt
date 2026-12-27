@@ -5,12 +5,13 @@ extern "js" fn install_worker(
   load : (Int32, Bytes, String, String, (Int32) -> Unit) -> String,
   choose : (Int32, String, (Int32) -> Unit) -> String,
   analyze : (String, String, (Int32) -> Unit) -> String,
+  filter_rows : (String, String, String) -> String,
   range : (String, Int32, Int32) -> String,
   export_copy : (FixedArray[String], Bool) -> String,
 ) -> Bool =
-  #| (load, choose, analyze, range, save) => {
+  #| (load, choose, analyze, filterRows, range, save) => {
   #|   if (typeof WorkerGlobalScope === 'undefined' || !(self instanceof WorkerGlobalScope)) return false
-  #|   self.engine = { load, choose, analyze, range, save }
+  #|   self.engine = { load, choose, analyze, filterRows, range, save }
   #|   return true
   #| }
 
@@ -21,6 +22,14 @@ fn register_worker() -> Bool {
   let sheets = ["", ""]
   let mut reviewed : (Options, Comparison)? = None
 
+  let mut prices : Array[Change] = []
+  let mut edits : Array[Edit] = []
+  fn invalidate() -> Unit {
+    prices = []
+    edits = []
+    reviewed = None
+  }
+
   fn load(
     i : Int32,
     bytes : Bytes,
@@ -28,7 +37,7 @@ fn register_worker() -> Bool {
     label : String,
     progress : (Int32) -> Unit,
   ) -> String {
-    reviewed = None
+    invalidate()
     books[i] = None
     tables[i] = None
     try {
@@ -46,7 +55,7 @@ fn register_worker() -> Bool {
   }
 
   fn choose(i : Int32, name : String, progress : (Int32) -> Unit) -> String {
-    reviewed = None
+    invalidate()
     try {
       if books[i] is Some(book) && (sheets[i] != name || tables[i] is None) {
         tables[i] = None
@@ -63,7 +72,7 @@ fn register_worker() -> Bool {
   }
 
   fn analyze(key : String, price : String, stage : (Int32) -> Unit) -> String {
-    reviewed = None
+    invalidate()
     guard tables[0] is Some(a) && tables[1] is Some(b) else {
       return web_error("请先选择两份表格")
     }
@@ -79,6 +88,41 @@ fn register_worker() -> Bool {
     }
   }
 
+  fn filter_rows(kind : String, text : String, rule : String) -> String {
+    guard reviewed is Some((opts, diff)) &&
+      tables[0] is Some(a) &&
+      tables[1] is Some(b) else {
+      return web_error("请重新复核")
+    }
+    if kind == "fields" {
+      let seen : Map[String, Bool] = Map([])
+      let fields = []
+      for item in diff.other {
+        if !seen.contains(item.field) {
+          seen[item.field] = true
+          fields.push(item.field)
+        }
+      }
+      return @json.to_json(fields).stringify()
+    }
+    let query = text.trim().to_owned().to_lower()
+    let names = matching_names(a, b, opts, query)
+    match kind {
+      "prices" => {
+        if rule != "" && rule != "up" && rule != "down" {
+          return web_error("无效的价格方向")
+        }
+        prices = filter_prices(diff.report.changes, names, query, rule)
+        prices.length().to_string()
+      }
+      "others" => {
+        edits = filter_edits(diff.other, names, query, rule)
+        edits.length().to_string()
+      }
+      _ => web_error("未知筛选类型")
+    }
+  }
+
   fn range(kind : String, start : Int32, count : Int32) -> String {
     guard reviewed is Some((_, diff)) else {
       return web_error("请重新复核")
@@ -86,6 +130,8 @@ fn register_worker() -> Bool {
     match kind {
       "prices" => web_slice(diff.report.changes, start, count)
       "others" => web_slice(diff.other, start, count)
+      "filtered-prices" => web_slice(prices, start, count)
+      "filtered-others" => web_slice(edits, start, count)
       "links" => web_slice(diff.flows.links, start, count)
       _ => web_error("未知明细类型")
     }
@@ -125,7 +171,7 @@ fn register_worker() -> Bool {
     }
   }
 
-  install_worker(load, choose, analyze, range, save)
+  install_worker(load, choose, analyze, filter_rows, range, save)
 }
 
 ///|

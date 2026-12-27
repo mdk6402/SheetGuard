@@ -28,15 +28,24 @@ struct PriceLinks {
 }
 
 ///|
-fn product_name(table : Table, i : Int32, opts : Options) -> String {
+fn product_column(table : Table, opts : Options) -> Int32? {
   for label in ["商品", "商品名称", "品名", "Product"] {
     if label != opts.key &&
       label != opts.price &&
       table.columns.get(label) is Some(j) {
-      return table.rows[i][j]
+      return Some(j)
     }
   }
-  ""
+  None
+}
+
+///|
+fn product_name(table : Table, i : Int32, opts : Options) -> String {
+  if product_column(table, opts) is Some(j) {
+    table.rows[i][j]
+  } else {
+    ""
+  }
 }
 
 ///|

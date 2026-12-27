@@ -37,6 +37,10 @@ $('toggleSetup').onclick = () => toggleSetup($('setup').classList.contains('fold
 function reset(message, error = false) {
   $('processing').hidden = true
   for (const id of ['historical','tracks','present','flowHint','ambiguous']) $(id).replaceChildren()
+  cancelFilter()
+  $('query').value = $('direction').value = ''
+  $('field').replaceChildren()
+  $('matches').textContent = ''
   details.clear()
   $('cols').replaceChildren()
   preview.clear()
@@ -51,7 +55,35 @@ function reset(message, error = false) {
   $('empty').textContent = message
   $('empty').className = error ? 'error' : ''
 }
-function renderRows() {
+let filterTicket = 0, debounce
+function cancelFilter() {
+  clearTimeout(debounce)
+  filterTicket++
+}
+function searchSoon() {
+  cancelFilter()
+  debounce = setTimeout(renderRows,160)
+}
+$('query').oninput = searchSoon
+$('query').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) renderRows() }
+$('direction').onchange = $('field').onchange = () => renderRows()
+$('resetFilters').onclick = () => {
+  $('query').value = $('direction').value = $('field').value = ''
+  renderRows()
+  $('query').focus()
+}
+async function renderRows() {
+  cancelFilter()
+  const ticket = filterTicket
+  const kind = showOther ? 'others' : 'prices'
+  const query = $('query').value.trim()
+  const rule = $(showOther ? 'field' : 'direction').value
+  const filtering = !!(query || rule)
+  $('direction').hidden = showOther
+  $('field').hidden = !showOther
+  $('resetFilters').disabled = !filtering
+  $('matches').textContent = ''
+  details.clear()
   const header = document.createElement('tr')
   for (const title of [$('key').value, showOther ? '字段' : '记录号（旧 → 新）', '历史值', '当前值']) {
     const cell = document.createElement('th')
@@ -61,7 +93,22 @@ function renderRows() {
   $('cols').replaceChildren(header)
   const total = showOther ? result.other_count : result.change_count
   const note = result.skipped_count ? ' · 未比较：' + result.skipped.join('、') : ''
-  details.open(showOther ? 'others' : 'prices',total,(row,item) => {
+  let count = total
+  if (filtering) {
+    $('matches').textContent = '正在筛选…'
+    try { count = await ask('filter',{kind,query,rule}) }
+    catch (error) {
+      if (ticket === filterTicket) $('matches').textContent = error.message
+      return
+    }
+    if (ticket !== filterTicket) return
+    $('matches').textContent = count ? '匹配 ' + count + ' / ' + total + ' 项' : '没有匹配项，请更换关键词或重置筛选。'
+    if (!count) {
+      $('foot').textContent = '匹配 0 / ' + total + ' 项' + note
+      return
+    }
+  }
+  details.open(filtering ? 'filtered-'+kind : kind,count,(row,item) => {
     const location = showOther ? item.field : item.old_record + ' → ' + item.new_record
     for (const value of [item.sku,location,item.old_value,item.new_value]) textCell(row,value)
   },note)
@@ -78,6 +125,8 @@ async function run() {
     finishProgress()
     const seconds = (performance.now()-started)/1000
     result = data
+    $('field').add(new Option('全部字段',''))
+    for (const field of result.fields) $('field').add(new Option(field,field))
     if (matchMedia("(max-width:800px)").matches) toggleSetup(false)
     $('report').hidden = false
     $('empty').hidden = true

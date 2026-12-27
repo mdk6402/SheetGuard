@@ -26,7 +26,7 @@ const stages = [
   '读取历史标价','读取当前标价','按主键匹配商品','核对金额及出现次数',
   '检查价格归属与排序','核对其他字段','匹配错位金额','汇总复核结果'
 ]
-async function handle({id, op, files, sheets, key, price, selected, all, kind, start, count}) {
+async function handle({id, op, files, sheets, key, price, selected, all, kind, start, count, query='', rule=''}) {
   function progress(label,value) {
     self.postMessage({id,progress:{label,value}})
   }
@@ -44,8 +44,13 @@ async function handle({id, op, files, sheets, key, price, selected, all, kind, s
     ]
     case 'choose': return sheets.map((name,i) => decode(self.engine.choose(i,name,
       part(i,i ? '解析当前表' : '解析历史表'))))
-    case 'analyze': return decode(self.engine.analyze(key,price,
-      step => progress(stages[step],Math.floor(100*step/stages.length))))
+    case 'analyze': {
+      const result = decode(self.engine.analyze(key,price,
+        step => progress(stages[step],Math.floor(100*step/stages.length))))
+      result.fields = decode(self.engine.filterRows('fields','',''))
+      return result
+    }
+    case 'filter': return decode(self.engine.filterRows(kind,query,rule))
     case 'range': return decode(self.engine.range(kind,start,count))
     case 'save': {
       const copy = decode(self.engine.save(selected,!!all))
