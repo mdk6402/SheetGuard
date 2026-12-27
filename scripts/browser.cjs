@@ -25,8 +25,18 @@ async function check(page) {
   await waitFor('count','5').catch(e => { throw Error(issues.join('\n') || e.message) })
   assert(workers.length && workers[0].url().startsWith('blob:'))
   assert.equal(await page.locator('#tracks path').count(),5)
+  for (const width of [390,900,1280]) {
+    await page.setViewportSize({width,height:850})
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const from = await page.locator('#historical button').first().boundingBox()
+    const to = await page.locator('#present button').first().boundingBox()
+    assert(from.x+from.width < to.x)
+  }
+  await page.locator('#historical button').nth(1).focus()
+  await waitFor('flowHint','S02')
   await demo('duplicate-key')
   await waitFor('empty','重复')
+  assert(await page.isHidden('#preview'))
   assert(await page.isHidden('#processing'))
   await demo('xlsx')
   await waitFor('count','5')
@@ -48,6 +58,13 @@ async function check(page) {
     if (type === 'xlsx') assert.equal(bytes.toString('ascii',0,2),'PK')
     else assert(bytes.toString('utf8').includes('"S01","电脑包","69"'))
   }
+  await page.setViewportSize({width:390,height:844})
+  await page.click('#run')
+  await waitFor('count','5')
+  assert(await page.isHidden('#setup'))
+  await page.click('#toggleSetup')
+  assert(await page.isVisible('#setup'))
+  await page.setViewportSize({width:1280,height:800})
   console.log('PASS: offline worker, switching sheets, errors and both downloads')
   if (large) {
     async function scroll(box,body,index) {

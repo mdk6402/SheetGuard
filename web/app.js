@@ -28,6 +28,12 @@ function finishProgress() {
   $('percent').textContent = '100%'
   $('processing').hidden = true
 }
+function toggleSetup(open) {
+  $('toggleSetup').setAttribute('aria-expanded',open)
+  $('toggleSetup').textContent = open ? '收起设置' : '展开设置'
+  $('setup').classList.toggle('folded',!open)
+}
+$('toggleSetup').onclick = () => toggleSetup($('setup').classList.contains('folded'))
 function reset(message, error = false) {
   $('processing').hidden = true
   for (const id of ['historical','tracks','present','flowHint','ambiguous']) $(id).replaceChildren()
@@ -38,6 +44,9 @@ function reset(message, error = false) {
   $('foot').textContent = ''
   result = null
   $('report').hidden = true
+  $('preview').hidden = true
+  $('tag').textContent = '按商品编号比对两版价格，找出需要复核的变化。'
+  toggleSetup(true)
   $('empty').hidden = false
   $('empty').textContent = message
   $('empty').className = error ? 'error' : ''
@@ -69,11 +78,15 @@ async function run() {
     finishProgress()
     const seconds = (performance.now()-started)/1000
     result = data
+    if (matchMedia("(max-width:800px)").matches) toggleSetup(false)
     $('report').hidden = false
     $('empty').hidden = true
     $('tag').textContent = ($('demo').value ? '合成样例' : '本地文件') + '  /  复核完成 · 分析用时 ' +
       (seconds < 0.01 ? '不足 0.01' : seconds.toFixed(2)) + ' 秒'
     $('banner').dataset.status = result.status
+    $('stateIcon').setAttribute('d',result.status === 'unchanged' ? 'M8 12l3 3 5-6' : 'M12 7v6m0 3v.1')
+    $('priceBadge').textContent = result.change_count.toLocaleString('zh-CN')
+    $('otherBadge').textContent = result.other_count.toLocaleString('zh-CN')
     $('verdict').textContent = verdicts[result.status]
     $('reason').textContent = '价格及出现次数' + (result.same_multiset ? '一致' : '不同') +
       '，当前价格列为' + result.order + '。' + (result.status === 'sorted_permutation' ? '请与调价记录核对，确认是否有意调整。' : '')
@@ -141,6 +154,8 @@ async function loadFiles(files, auto) {
   clearFields()
   for (const [i,id] of fileIds.entries()) {
     $(id+'Name').textContent = files[i]?.name || '选择 XLSX 或 CSV'
+    $(id+'Name').title = files[i]?.name || ''
+    $(id).closest('label').classList.toggle('loaded',!!files[i])
     $(id+'SheetBox').hidden = true
     $(id+'Sheet').replaceChildren()
   }
