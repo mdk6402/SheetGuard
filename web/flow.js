@@ -2,16 +2,28 @@
 // each page. Every displayed link retains both endpoints.
 const pageSize = 8
 let flowPage = 0
-function drawFlow() {
+let flowRequest = 0
+async function drawFlow() {
+  const ticket = ++flowRequest
+  const source = result
   const start = flowPage * pageSize
-  const left = result.price_links.slice(start,start+pageSize)
+  let left = result.price_links
+  if (start) {
+    $('back').disabled = $('next').disabled = true
+    try { left = await ask('range',{kind:'links',start,count:pageSize}) }
+    catch (error) {
+      if (source === result && ticket === flowRequest) reset(error.message,true)
+      return
+    }
+    if (source !== result || ticket !== flowRequest) return
+  }
   const right = [...left].sort((a,b) => a.to_record - b.to_record)
   for (const id of ['historical','tracks','present','flowHint']) $(id).replaceChildren()
   $('diagram').hidden = !left.length
-  $('pager').hidden = result.price_links.length <= pageSize
+  $('pager').hidden = result.link_count <= pageSize
   $('back').disabled = !start
-  $('next').disabled = start + left.length >= result.price_links.length
-  $('pageNo').textContent = (flowPage+1) + ' / ' + Math.ceil(result.price_links.length/pageSize)
+  $('next').disabled = start + left.length >= result.link_count
+  $('pageNo').textContent = (flowPage+1) + ' / ' + Math.ceil(result.link_count/pageSize)
   const repeated = result.ambiguous_prices
   $('ambiguous').hidden = !repeated.length
   $('ambiguous').textContent = repeated.length ?
@@ -19,7 +31,6 @@ function drawFlow() {
     (result.ambiguous_count > 4 ? ' 等 ' + result.ambiguous_count + ' 组' : '') +
     '。同价商品无法逐一配对，请在价格变化中按编号复核。' : ''
   $('foot').textContent = '仅连接归属改变且两版均唯一的金额。' +
-    (result.link_count > result.price_links.length ? '仅展示前 ' + result.price_links.length + ' 条。' : '') +
     (result.skipped_count ? ' 未比较：' + result.skipped.join('、') : '')
   if (!left.length) return
   const palette = ['#08775d','#bc581d','#4e5fab','#9b477c','#227699','#8c6517','#615591','#9a4037']
@@ -83,9 +94,8 @@ function view(mode) {
   for (const id of ['flow','prices','others']) $(id).setAttribute('aria-pressed',id===mode)
   $('chart').hidden = !chart
   $('detailTable').hidden = chart
-  visible = 50
-  if (chart) {
-    $('more').hidden = true
-    drawFlow()
-  } else renderRows()
+  flowRequest++
+  details.clear()
+  if (chart) drawFlow()
+  else renderRows()
 }

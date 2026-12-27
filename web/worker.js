@@ -22,13 +22,14 @@ async function load(file, index) {
   }
 }
 
-async function handle({op, files, sheets, key, price, selected}) {
+async function handle({op, files, sheets, key, price, selected, all, kind, start, count}) {
   switch (op) {
     case 'load': return [await load(files[0],0), await load(files[1],1)]
     case 'choose': return sheets.map((name,i) => decode(self.engine.choose(i,name)))
     case 'analyze': return decode(self.engine.analyze(key,price))
+    case 'range': return decode(self.engine.range(kind,start,count))
     case 'save': {
-      const copy = decode(self.engine.save(selected))
+      const copy = decode(self.engine.save(selected,!!all))
       if (copy.xlsx) {
         const data = Uint8Array.from(atob(copy.xlsx), c => c.charCodeAt(0))
         return new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})

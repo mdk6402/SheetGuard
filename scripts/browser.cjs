@@ -49,15 +49,29 @@ async function check(page) {
   }
   console.log('PASS: offline worker, switching sheets, errors and both downloads')
   if (large) {
+    async function scroll(box,body,index) {
+      await page.locator('#'+box).evaluate((el,i) => { el.scrollTop = i*44 },index)
+      const row = page.locator('#'+body+' tr[data-index="'+index+'"]')
+      await row.waitFor()
+      const count = await page.locator('#'+body+' tr[data-index]').count()
+      assert(count < 32,'too many DOM rows: '+count)
+      assert(await row.evaluate(el => {
+        const outer = el.closest('.scroll').getBoundingClientRect()
+        const pos = el.getBoundingClientRect()
+        return pos.height === 44 && pos.top >= outer.top && pos.bottom <= outer.bottom+1
+      }),'wrong virtual position for '+index)
+      return row
+    }
+    await page.evaluate(() => {
+      window.framesSeen = 0
+      requestAnimationFrame(function tick() { window.framesSeen++; requestAnimationFrame(tick) })
+    })
     for (const format of ['csv','xlsx']) {
       const input = side => file('_build/bench/100000-'+side+'.'+format)
       await page.click('#clear')
       await page.setInputFiles('#old',input('before'))
       const start = Date.now()
-      await page.evaluate(() => {
-        window.framesSeen = 0
-        requestAnimationFrame(function tick() { window.framesSeen++; requestAnimationFrame(tick) })
-      })
+      await page.evaluate(() => { window.framesSeen = 0 })
       await page.setInputFiles('#current',input('after'))
       await page.click('#run',{timeout:60000})
       await waitFor('count','100000')
@@ -65,6 +79,45 @@ async function check(page) {
       assert(frames > 2)
       assert.equal(await page.textContent('#edits'),'2000')
       console.log(format, '100k pair to report:',Date.now()-start,'ms, frames:',frames)
+      await page.click('#next')
+      await waitFor('pageNo','2 / 12500')
+      await waitFor('flowHint','00000009')
+      await page.click('#prices')
+      await waitFor('rows','00000001')
+      for (const i of [50000,99999,0,99999]) {
+        const row = await scroll('detailTable','rows',i)
+        assert.equal(await row.locator('td').first().textContent(),String(i+1).padStart(8,'0'))
+      }
+      await waitFor('foot','100000 项')
+      if (format === 'csv') {
+        await page.setViewportSize({width:390,height:844})
+        await scroll('detailTable','rows',50000)
+        assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        await page.setViewportSize({width:1280,height:800})
+      }
+      await page.click('#others')
+      await waitFor('rows','00000100')
+      const last = await scroll('detailTable','rows',1999)
+      assert.equal(await last.locator('td').last().textContent(),'换包装,"新版"')
+      await page.click('#preview')
+      await page.check('#pick [aria-label="恢复 00000001"]')
+      await scroll('pickTable','pick',99999)
+      await page.check('#pick [aria-label="恢复 00100000"]')
+      await waitFor('warning','将恢复 2 项')
+      await scroll('pickTable','pick',0)
+      assert(await page.isChecked('#pick [aria-label="恢复 00000001"]'))
+      await page.check('#all')
+      await page.uncheck('#pick [aria-label="恢复 00000001"]')
+      await scroll('pickTable','pick',99999)
+      assert(await page.isChecked('#pick [aria-label="恢复 00100000"]'))
+      await waitFor('warning','将恢复 99999 项')
+      if (format === 'csv') {
+        const [download] = await Promise.all([page.waitForEvent('download'),page.click('#save')])
+        const csv = readFileSync(await download.path(),'utf8')
+        assert(csv.includes('"00000001","商品1","10.01"'))
+        assert(csv.includes('"00100000","商品100000","10.01"'))
+      } else await page.click('#cancel')
+      console.log('PASS: bounded DOM, last price and edit, selection across windows')
     }
     await page.click('#run')
     await page.click('#clear')

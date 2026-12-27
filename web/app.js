@@ -1,6 +1,8 @@
 'use strict'
 const $ = id => document.getElementById(id)
-let result, showOther = false, visible = 50, revision = 0, excel = false
+const details = virtualTable('detailTable','rows','foot')
+const preview = virtualTable('pickTable','pick','pickFoot')
+let result, showOther = false, revision = 0, excel = false
 const verdicts = {
   unchanged: '商品与价格仍然对应',
   values_changed: '价格有变化，单靠排序无法解释',
@@ -9,9 +11,9 @@ const verdicts = {
 }
 function reset(message, error = false) {
   for (const id of ['historical','tracks','present','flowHint','ambiguous']) $(id).replaceChildren()
-  $('rows').replaceChildren()
+  details.clear()
   $('cols').replaceChildren()
-  $('pick').replaceChildren()
+  preview.clear()
   $('review').close()
   $('foot').textContent = ''
   result = null
@@ -21,7 +23,6 @@ function reset(message, error = false) {
   $('empty').className = error ? 'error' : ''
 }
 function renderRows() {
-  const items = showOther ? result.other : result.changes
   const header = document.createElement('tr')
   for (const title of [$('key').value, showOther ? '字段' : '记录号（旧 → 新）', '历史值', '当前值']) {
     const cell = document.createElement('th')
@@ -29,19 +30,12 @@ function renderRows() {
     header.append(cell)
   }
   $('cols').replaceChildren(header)
-  $('rows').replaceChildren()
-  for (const item of items.slice(0, visible)) {
-    const row = $('rows').insertRow()
-    const location = showOther ? item.field : item.old_record + ' → ' + item.new_record
-    for (const value of [item.sku,location,item.old_value,item.new_value]) {
-      row.insertCell().textContent = value === '' ? '（空）' : value
-    }
-  }
   const total = showOther ? result.other_count : result.change_count
-  const note = total ? '已显示 ' + Math.min(visible,items.length) + ' / ' + total + ' 项' : '没有这类变化'
-  $('foot').textContent = note + (total > items.length ? ' · 最多展示 10000 项' : '') +
-    (result.skipped_count ? ' · 未比较：' + result.skipped.join('、') : '')
-  $('more').hidden = visible >= items.length
+  const note = result.skipped_count ? ' · 未比较：' + result.skipped.join('、') : ''
+  details.open(showOther ? 'others' : 'prices',total,(row,item) => {
+    const location = showOther ? item.field : item.old_record + ' → ' + item.new_record
+    for (const value of [item.sku,location,item.old_value,item.new_value]) textCell(row,value)
+  },note)
 }
 async function run() {
   const version = ++revision
@@ -63,7 +57,7 @@ async function run() {
       $('verdict').textContent = '疑似局部' + area.order + '，请复核价格归属'
       $('reason').textContent += ' 最小候选范围为记录 ' + area.first_record + '–' + area.last_record + '（表头为 1）。'
     }
-    $('preview').hidden = !result.same_multiset || !result.change_count || result.change_count > result.changes.length
+    $('preview').hidden = !result.same_multiset || !result.change_count
     $('total').textContent = result.total
     $('count').textContent = result.change_count
     $('edits').textContent = result.other_count
@@ -168,49 +162,51 @@ $('back').onclick = () => { flowPage--; drawFlow() }
 $('next').onclick = () => { flowPage++; drawFlow() }
 $('prices').onclick = () => view('prices')
 $('others').onclick = () => view('others')
-$('more').onclick = () => { visible += 50; renderRows() }
 $('demo').value = 'suspect'
 demo()
 
+// In all mode store only exclusions, even for a six-digit selection.
 const selected = new Set()
+let selectAll = false
 function updateSelection() {
-  const complete = selected.size === result.change_count
-  $('save').disabled = !selected.size
+  const count = selectAll ? result.change_count-selected.size : selected.size
+  const complete = count === result.change_count
+  $('save').disabled = !count
   $('all').checked = complete
-  $('all').indeterminate = selected.size > 0 && !complete
-  $('warning').textContent = !selected.size ? '尚未选择商品。' :
-    '将恢复 ' + selected.size + ' 项。' + (complete ? '请确认基准价格仍然有效。' : '部分恢复可能改变价格总和与出现次数，请逐项复核。')
+  $('all').indeterminate = count > 0 && !complete
+  $('warning').textContent = !count ? '尚未选择商品。' :
+    '将恢复 ' + count + ' 项。' + (complete ? '请确认基准价格仍然有效。' : '部分恢复可能改变价格总和与出现次数，请逐项复核。')
 }
 $('preview').onclick = () => {
   selected.clear()
+  selectAll = false
   $('save').textContent = excel ? '确认并下载 XLSX 副本' : '确认并下载 CSV 副本'
-  $('pick').replaceChildren()
-  for (const item of result.changes) {
-    const row = $('pick').insertRow()
+  updateSelection()
+  $('review').showModal()
+  preview.open('prices',result.change_count,(row,item) => {
     const input = document.createElement('input')
     input.type = 'checkbox'
     input.setAttribute('aria-label','恢复 ' + item.sku)
+    input.checked = selectAll !== selected.has(item.sku)
+    input.disabled = saving
     input.onchange = () => {
-      if (input.checked) selected.add(item.sku)
+      if (input.checked !== selectAll) selected.add(item.sku)
       else selected.delete(item.sku)
       updateSelection()
     }
     row.insertCell().append(input)
-    for (const text of [item.sku, item.new_value, item.old_value]) row.insertCell().textContent = text
-  }
-  updateSelection()
-  $('review').showModal()
+    for (const text of [item.sku, item.new_value, item.old_value]) textCell(row,text)
+  })
 }
 $('all').onchange = () => {
   selected.clear()
-  const checked = $('all').checked
-  if (checked) for (const item of result.changes) selected.add(item.sku)
-  for (const box of $('pick').querySelectorAll('input')) box.checked = checked
+  selectAll = $('all').checked
+  for (const box of $('pick').querySelectorAll('input')) box.checked = selectAll
   updateSelection()
 }
 $('review').onclose = () => {
   selected.clear()
-  $('pick').replaceChildren()
+  preview.clear()
   $('warning').textContent = ''
 }
 $('cancel').onclick = () => $('review').close()
@@ -222,7 +218,7 @@ $('save').onclick = async () => {
   $('warning').textContent = '正在后台生成并校验副本…'
   for (const el of $('review').querySelectorAll('button,input')) el.disabled = true
   try {
-    const blob = await ask('save',{selected:[...selected]})
+    const blob = await ask('save',{all:selectAll,selected:[...selected]})
     if (version !== revision || !$('review').open) return
     const address = URL.createObjectURL(blob)
     const link = document.createElement('a')

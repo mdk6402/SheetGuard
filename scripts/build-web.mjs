@@ -16,6 +16,7 @@ const page = read('web/index.html')
   .replace('/*WORKER*/', () => JSON.stringify(worker).replaceAll('<', '\\u003c'))
   .replace('/*CLIENT*/', () => read('web/client.js'))
   .replace('/*DATA*/', () => JSON.stringify(demo).replaceAll('<', '\\u003c'))
+  .replace('/*VIRTUAL*/', () => read('web/virtual.js'))
   .replace('/*FLOW*/', () => read('web/flow.js'))
   .replace('/*APP*/', () => read('web/app.js'))
 // Syntax-check the exact inline scripts generated for offline use before shipping.

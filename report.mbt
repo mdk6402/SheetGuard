@@ -1,5 +1,5 @@
 ///|
-fn report_json(diff : Comparison) -> Json {
+fn report_json(diff : Comparison, compact~ : Bool = false) -> Json {
   let r = diff.report
   let status = match r.signal {
     Unchanged => "unchanged"
@@ -17,13 +17,29 @@ fn report_json(diff : Comparison) -> Json {
     "order": @json.to_json(r.order),
     "same_multiset": @json.to_json(r.same_multiset),
     "link_count": @json.to_json(diff.flows.link_count),
-    "price_links": @json.to_json(diff.flows.links),
+    "price_links": if compact {
+      @json.to_json(diff.flows.links.iter().take(8).collect())
+    } else {
+      @json.to_json(diff.flows.links)
+    },
     "ambiguous_count": @json.to_json(diff.flows.ambiguous_count),
-    "ambiguous_prices": @json.to_json(diff.flows.ambiguous),
+    "ambiguous_prices": if compact {
+      @json.to_json(diff.flows.ambiguous.iter().take(4).collect())
+    } else {
+      @json.to_json(diff.flows.ambiguous)
+    },
     "change_count": @json.to_json(r.change_count),
-    "changes": @json.to_json(r.changes),
+    "changes": if compact {
+      []
+    } else {
+      @json.to_json(r.changes)
+    },
     "other_count": @json.to_json(diff.other_count),
-    "other": @json.to_json(diff.other),
+    "other": if compact {
+      []
+    } else {
+      @json.to_json(diff.other)
+    },
     "skipped_count": @json.to_json(diff.skipped_count),
     "skipped": @json.to_json(diff.skipped),
   }
