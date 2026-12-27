@@ -9,9 +9,12 @@ const demo = Object.fromEntries(['baseline','suspect','duplicate-price-before','
 demo.xlsx = ['baseline','suspect'].map(name =>
   readFileSync(file('fixtures/' + name + '.xlsx')).toString('base64'))
 const core = read('_build/js/release/build/sheetguard.js')
+const worker = core + '\n;\n' + read('web/worker.js')
+new Script(worker)
 const page = read('web/index.html')
   .replace('/*STYLE*/', () => read('web/style.css'))
-  .replace('/*CORE*/', () => core.replaceAll('</script', '<\\/script'))
+  .replace('/*WORKER*/', () => JSON.stringify(worker).replaceAll('<', '\\u003c'))
+  .replace('/*CLIENT*/', () => read('web/client.js'))
   .replace('/*DATA*/', () => JSON.stringify(demo).replaceAll('<', '\\u003c'))
   .replace('/*FLOW*/', () => read('web/flow.js'))
   .replace('/*APP*/', () => read('web/app.js'))

@@ -98,7 +98,8 @@ fn run_cli(argv : Array[String]) -> Unit raise InputError {
 
 ///|
 fn main {
-  if register_web(web_headers, web_export, web_compare, web_book, web_save_book) {
+  if register_worker() ||
+    register_web(web_headers, web_export, web_compare, web_book, web_save_book) {
     return
   }
   run_cli(args().iter().collect()) catch {

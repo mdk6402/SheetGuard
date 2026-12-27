@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; worker-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>SheetGuard · 价格表复核</title>
 <style>/*STYLE*/</style>
 <header><div class="bar">
@@ -69,7 +69,8 @@
   <p role="status" id="warning"></p>
   <div class="pair"><button id="cancel">取消</button><button class="primary" disabled id="save">确认并下载 CSV 副本</button></div>
 </dialog>
-<script>/*CORE*/</script>
+<script>const workerSource = /*WORKER*/;
+/*CLIENT*/</script>
 <script>const samples = /*DATA*/;
 /*FLOW*/
 /*APP*/</script>

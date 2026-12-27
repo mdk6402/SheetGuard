@@ -1,16 +1,11 @@
 'use strict'
 const $ = id => document.getElementById(id)
-let before = '', after = '', result, showOther = false, visible = 50, revision = 0
+let result, showOther = false, visible = 50, revision = 0, excel = false
 const verdicts = {
   unchanged: '商品与价格仍然对应',
   values_changed: '价格有变化，单靠排序无法解释',
   permutation: '价格归属发生变化，请复核',
   sorted_permutation: '疑似单列排序，请复核价格归属'
-}
-function decode(raw) {
-  const data = JSON.parse(raw)
-  if (data.error) throw Error(data.error)
-  return data
 }
 function reset(message, error = false) {
   for (const id of ['historical','tracks','present','flowHint','ambiguous']) $(id).replaceChildren()
@@ -48,9 +43,14 @@ function renderRows() {
     (result.skipped_count ? ' · 未比较：' + result.skipped.join('、') : '')
   $('more').hidden = visible >= items.length
 }
-function run() {
+async function run() {
+  const version = ++revision
+  busy(true)
+  reset('正在后台复核价格与其他字段…')
   try {
-    result = decode(SheetGuard.compare(before,after,$('key').value,$('price').value))
+    const data = await ask('analyze',{key:$('key').value,price:$('price').value})
+    if (version !== revision) return
+    result = data
     $('report').hidden = false
     $('empty').hidden = true
     $('tag').textContent = ($('demo').value ? '合成样例' : '本地文件') + '  /  复核结果'
@@ -70,18 +70,23 @@ function run() {
     flowPage = 0
     $('flow').hidden = !result.link_count && !result.ambiguous_count
     view(!$('flow').hidden ? 'flow' : !result.change_count && result.other_count ? 'others' : 'prices')
-  } catch (e) { reset(e.message, true) }
+  } catch (e) {
+    if (version === revision) reset(e.message,true)
+  } finally {
+    if (version === revision) busy(false)
+  }
+}
+function busy(value) {
+  for (const id of ['key','price','oldSheet','currentSheet']) $(id).disabled = value
+  $('run').disabled = value || !$('key').options.length
 }
 function clearFields() {
   $('key').replaceChildren()
   $('price').replaceChildren()
   $('run').disabled = true
-  before = after = ''
 }
-function prepare(a,b) {
-  clearFields()
-  const old = decode(SheetGuard.headers(a,'历史表'))
-  const current = new Set(decode(SheetGuard.headers(b,'当前表')))
+function prepare([old, headers]) {
+  const current = new Set(headers)
   const names = old.filter(x => current.has(x))
   if (names.length < 2) throw Error('两表至少需要两个同名字段作为主键与价格列。')
   for (const id of ['key','price']) {
@@ -89,94 +94,69 @@ function prepare(a,b) {
   }
   $('key').value = names.includes('SKU') ? 'SKU' : names[0]
   $('price').value = names.find(n => n !== $('key').value && /价格|单价|标价|price/i.test(n)) || names.find(n => n !== $('key').value)
-  before = a
-  after = b
-  $('run').disabled = false
   reset('请确认主键与价格列后开始复核。')
 }
 const fileIds = ['old','current']
-let sources = []
-function unloadBooks() {
-  sources = []
-  for (const id of fileIds) {
+async function chooseSheets(auto = false) {
+  const version = ++revision
+  clearFields()
+  busy(true)
+  reset('正在后台解析工作表…')
+  try {
+    const headers = await ask('choose',{sheets:fileIds.map(id => $(id+'Sheet').value)})
+    if (version !== revision) return
+    prepare(headers)
+    if (auto) await run()
+  } catch (e) {
+    if (version === revision) reset(e.message,true)
+  } finally {
+    if (version === revision) busy(false)
+  }
+}
+$('oldSheet').onchange = $('currentSheet').onchange = () => chooseSheets()
+async function loadFiles(files, auto) {
+  const version = ++revision
+  stopWorker()
+  clearFields()
+  for (const [i,id] of fileIds.entries()) {
+    $(id+'Name').textContent = files[i]?.name || '选择 XLSX 或 CSV'
     $(id+'SheetBox').hidden = true
     $(id+'Sheet').replaceChildren()
   }
-}
-async function read(file) {
-  if (/\.xlsx$/i.test(file.name)) {
-    if (file.size > 16777216) throw Error(file.name + ' 超过 16 MiB')
-    const bytes = new Uint8Array(await file.arrayBuffer())
-    try { return {bytes, names:decode(SheetGuard.workbook(bytes,''))} }
-    catch (e) { throw Error(file.name + '：' + e.message) }
-  }
-  if (!/\.csv$/i.test(file.name)) throw Error('仅支持 .xlsx 和 .csv')
-  const bytes = await file.arrayBuffer()
-  try { return {text:new TextDecoder('utf-8',{fatal:true}).decode(bytes)} }
-  catch { throw Error(file.name + ' 不是有效的 UTF-8 文件。') }
-}
-function sheetText(source, i) {
-  if (!source.bytes) return source.text
-  const name = $(fileIds[i]+'Sheet').value
-  const {header,rows} = decode(SheetGuard.workbook(source.bytes,name))
-  // Serialize values in memory for the existing browser bridge. No files are written.
-  return [header,...rows].map(row => row.map(cell => '"' + cell.replaceAll('"','""') + '"').join(',')).join('\n')
-}
-function chooseSheets() {
-  clearFields()
-  try { prepare(...sources.map(sheetText)) }
-  catch (e) { reset(e.message,true) }
-}
-$('oldSheet').onchange = $('currentSheet').onchange = chooseSheets
-async function loadLocal() {
-  const version = ++revision
-  unloadBooks()
-  $('demo').value = ''
-  clearFields()
-  const files = ['old','current'].map(id => {
-    const file = $(id).files[0]
-    $(id+'Name').textContent = file?.name || '选择 XLSX 或 CSV'
-    return file
-  })
+  busy(true)
   if (!files.every(Boolean)) return reset('请选择两份文件，或加载样例。')
-  reset('正在读取文件…')
+  reset('正在后台读取文件…')
   try {
-    const data = await Promise.all(files.map(read))
+    startWorker()
+    const names = await ask('load',{files})
     if (version !== revision) return
-    useSources(data)
-  } catch (e) { if (version === revision) reset(e.message,true) }
+    excel = !!names[1].length
+    names.forEach((list,i) => {
+      const id = fileIds[i]
+      $(id+'SheetBox').hidden = !list.length
+      for (const name of list) $(id+'Sheet').add(new Option(name,name))
+    })
+    await chooseSheets(auto)
+  } catch (e) {
+    if (version === revision) {
+      stopWorker()
+      reset(e.message,true)
+    }
+  }
 }
-function useSources(data) {
-  sources = data
-  sources.forEach((source,i) => {
-    if (!source.names) return
-    const id = fileIds[i]
-    $(id+'SheetBox').hidden = false
-    for (const name of source.names) $(id+'Sheet').add(new Option(name,name))
-  })
-  chooseSheets()
+function loadLocal() {
+  $('demo').value = ''
+  return loadFiles(fileIds.map(id => $(id).files[0]),false)
 }
 function demo() {
-  revision++
-  unloadBooks()
   $('old').value = $('current').value = ''
   const id = $('demo').value
   if (!id) return loadLocal()
-  if (id === 'xlsx') {
-    $('oldName').textContent = 'baseline.xlsx'
-    $('currentName').textContent = 'suspect.xlsx'
-    useSources(samples.xlsx.map(encoded => {
-      const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
-      return {bytes, names:decode(SheetGuard.workbook(bytes,''))}
-    }))
-    if (!$('run').disabled) run()
-    return
-  }
   const baseline = id === 'duplicate-price-after' ? 'duplicate-price-before' : 'baseline'
-  $('oldName').textContent = baseline + '.csv'
-  $('currentName').textContent = id + '.csv'
-  prepare(samples[baseline],samples[id])
-  run()
+  const files = id === 'xlsx' ? samples.xlsx.map((encoded,i) =>
+    new File([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))],i ? 'suspect.xlsx' : 'baseline.xlsx')
+  ) : [baseline,id].map(name => new File([samples[name]],name+'.csv'))
+  return loadFiles(files,true)
 }
 $('old').onchange = $('current').onchange = loadLocal
 $('key').onchange = $('price').onchange = () => reset('列名已更新，请重新复核。')
@@ -203,7 +183,7 @@ function updateSelection() {
 }
 $('preview').onclick = () => {
   selected.clear()
-  $('save').textContent = sources[1]?.bytes ? '确认并下载 XLSX 副本' : '确认并下载 CSV 副本'
+  $('save').textContent = excel ? '确认并下载 XLSX 副本' : '确认并下载 CSV 副本'
   $('pick').replaceChildren()
   for (const item of result.changes) {
     const row = $('pick').insertRow()
@@ -234,19 +214,16 @@ $('review').onclose = () => {
   $('warning').textContent = ''
 }
 $('cancel').onclick = () => $('review').close()
-$('save').onclick = () => {
+let saving = false
+$('review').oncancel = e => { if (saving) e.preventDefault() }
+$('save').onclick = async () => {
+  const version = revision
+  saving = true
+  $('warning').textContent = '正在后台生成并校验副本…'
+  for (const el of $('review').querySelectorAll('button,input')) el.disabled = true
   try {
-    const args = [$('key').value,$('price').value,[...selected]]
-    const excel = sources[1]?.bytes
-    let blob
-    if (excel) {
-      const {xlsx} = decode(SheetGuard.saveBook(before,excel,$('currentSheet').value,...args))
-      const data = Uint8Array.from(atob(xlsx), c => c.charCodeAt(0))
-      blob = new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
-    } else {
-      const {csv} = decode(SheetGuard.exportCopy(before,after,...args))
-      blob = new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'})
-    }
+    const blob = await ask('save',{selected:[...selected]})
+    if (version !== revision || !$('review').open) return
     const address = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = address
@@ -254,5 +231,10 @@ $('save').onclick = () => {
     link.click()
     setTimeout(() => URL.revokeObjectURL(address),30000)
     $('review').close()
-  } catch (e) { $('warning').textContent = e.message }
+  } catch (e) {
+    if (version === revision) $('warning').textContent = e.message
+  } finally {
+    saving = false
+    for (const el of $('review').querySelectorAll('button,input')) el.disabled = false
+  }
 }

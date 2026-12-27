@@ -1,3 +1,5 @@
+import { Worker } from 'node:worker_threads'
+import { once } from 'node:events'
 import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -155,4 +157,43 @@ test('browser details and repair are independent of the default CLI limit', () =
   assert.equal(diff.price_links.length,10000)
   const fixed = JSON.parse(api.exportCopy(a,b,'SKU','标价_元',['S10001']))
   assert.ok(fixed.csv.endsWith('"S10001","1"\r\n'), fixed.error)
+})
+
+// Exercise the actual bundle on CI without a browser dependency. The adapter
+// only supplies worker messaging and turns fixture bytes into File instances.
+test('offline worker keeps parsed workbooks and rejects stale exports', async t => {
+  const html = readFileSync(resolve(root, '_build/SheetGuard.html'),'utf8')
+  const source = JSON.parse(/const workerSource = (.+);\r?\n/.exec(html)[1])
+  const worker = new Worker([
+    "const {parentPort} = require('node:worker_threads')",
+    "globalThis.WorkerGlobalScope = class { postMessage(data){parentPort.postMessage(data)} }",
+    "globalThis.self = new WorkerGlobalScope()",
+    source,
+    "parentPort.on('message',data => {",
+    "  if (data.files) data.files=data.files.map(f=>new File([f.bytes],f.name))",
+    "  self.onmessage({data})",
+    "})"
+  ].join(';\n'),{eval:true})
+  t.after(() => worker.terminate())
+  let id = 0
+  async function call(op,args={},error) {
+    worker.postMessage({id:++id,op,...args})
+    const [response] = await once(worker,'message',{signal:AbortSignal.timeout(10000)})
+    assert.equal(response.id,id)
+    if (error) assert.match(response.error,error)
+    else assert.equal(response.error,undefined)
+    return response.value
+  }
+  const files = ['baseline.csv','suspect.xlsx'].map(name=>({name,bytes:readFileSync(fixture(name))}))
+  const names = await call('load',{files})
+  assert.deepEqual(names,[[],['价目表','调价记录','编号 & 小数']])
+  const headers = await call('choose',{sheets:['','价目表']})
+  assert.deepEqual(headers[0],headers[1])
+  const diff = await call('analyze',{key:'SKU',price:'标价_元'})
+  assert.equal(diff.change_count,5)
+  assert.equal(diff.other_count,2)
+  const copy = await call('save',{selected:['S01']})
+  assert.equal(Buffer.from(await copy.arrayBuffer()).toString('ascii',0,2),'PK')
+  await call('choose',{sheets:['','调价记录']},/公式/)
+  await call('save',{selected:['S01']},/重新复核/)
 })

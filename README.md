@@ -45,7 +45,7 @@ moon run . -- check fixtures/baseline.csv fixtures/suspect.xlsx --after-sheet �
 
 ## 离线网页
 
-运行以下命令后，双击 `_build/SheetGuard.html`。页面内含相同的 MoonBit 检测引擎与CSV 与 XLSX 合成对照样例。选择自己的两份文件后，确认列名并点击“开始复核”。文件只在当前页面处理，不需要服务器。各类明细最多显示 10000 项。
+运行以下命令后，双击 `_build/SheetGuard.html`。页面内含相同的 MoonBit 检测引擎与 CSV、XLSX 合成对照样例。选择自己的两份文件后，确认列名并点击“开始复核”。读取、解析、比对与导出均在本机 Web Worker 中执行，无需服务器。切换工作表时复用已打开的工作簿，变更列名后可直接重新复核。点击“清空数据”或换一组文件，会终止旧任务并释放其缓存。请使用支持 Web Worker 的现代浏览器。各类明细最多显示 10000 项。
 
 ```sh
 moon build --release --target js
@@ -91,8 +91,11 @@ moon fmt --check
 moon check --deny-warn
 moon test --deny-warn
 moon build --release --target js --deny-warn
+node scripts/build-web.mjs
 node --test scripts/e2e.test.mjs
 ```
+
+如已安装 Playwright 和 Chromium，可运行 `node scripts/browser.cjs` 检查离线网页。按[性能测试说明](benchmarks/README.md)生成样表后，加 `--large` 可覆盖十万行 CSV、XLSX 和任务切换。
 
 ## 支持范围
 
