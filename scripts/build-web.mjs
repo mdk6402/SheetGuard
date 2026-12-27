@@ -9,7 +9,7 @@ const demo = Object.fromEntries(['baseline','suspect','duplicate-price-before','
 demo.xlsx = ['baseline','suspect'].map(name =>
   readFileSync(file('fixtures/' + name + '.xlsx')).toString('base64'))
 const core = read('_build/js/release/build/sheetguard.js')
-const worker = core + '\n;\n' + read('web/worker.js')
+const worker = core + '\n;\n' + read('web/report.js') + '\n;\n' + read('web/worker.js')
 new Script(worker)
 const page = read('web/index.html')
   .replace('/*STYLE*/', () => read('web/style.css'))
@@ -18,6 +18,7 @@ const page = read('web/index.html')
   .replace('/*DATA*/', () => JSON.stringify(demo).replaceAll('<', '\\u003c'))
   .replace('/*VIRTUAL*/', () => read('web/virtual.js'))
   .replace('/*FLOW*/', () => read('web/flow.js'))
+  .replace('/*DOWNLOAD*/', () => read('web/download.js'))
   .replace('/*APP*/', () => read('web/app.js'))
 // Syntax-check the exact inline scripts generated for offline use before shipping.
 for (const [,script] of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) {

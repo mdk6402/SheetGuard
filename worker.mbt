@@ -132,6 +132,7 @@ fn register_worker() -> Bool {
       "others" => web_slice(diff.other, start, count)
       "filtered-prices" => web_slice(prices, start, count)
       "filtered-others" => web_slice(edits, start, count)
+      "ambiguous" => web_slice(diff.flows.ambiguous, start, count)
       "links" => web_slice(diff.flows.links, start, count)
       _ => web_error("未知明细类型")
     }

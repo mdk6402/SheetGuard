@@ -19,6 +19,16 @@ async function check(page) {
     const el = document.getElementById(id)
     return el.getClientRects().length && el.textContent.includes(text)
   },[id,text])
+  async function report(format) {
+    await page.click('#exportReport')
+    if (format === 'json') await page.check('#formatJson')
+    const [download] = await Promise.all([
+      page.waitForEvent('download',{timeout:60000}),page.click('#downloadReport')
+    ])
+    assert(download.suggestedFilename().endsWith('.'+format))
+    const text = readFileSync(await download.path(),'utf8')
+    return format === 'json' ? JSON.parse(text) : text
+  }
   const demo = value => page.selectOption('#demo',value)
   page.setDefaultTimeout(15000)
   await page.goto(pathToFileURL(file('_build/SheetGuard.html')).href)
@@ -49,6 +59,13 @@ async function check(page) {
   await page.selectOption('#field','备注')
   await waitFor('rows','换包装')
   await waitFor('matches','匹配 1 / 2')
+  const printed = await report('html')
+  assert(printed.includes('价格表复核报告') && printed.includes('换包装'))
+  const full = await report('json')
+  assert.equal(full.changes.length,5)
+  assert.equal(full.other.length,2)
+  assert.equal(full.meta.before,'baseline.csv')
+  assert.equal(full.meta.price,'标价_元')
   await page.click('#preview')
   await page.waitForSelector('#pick input')
   assert.equal(await page.locator('#pick input').count(),5)
@@ -56,6 +73,7 @@ async function check(page) {
   await demo('duplicate-key')
   await waitFor('empty','重复')
   assert(await page.isHidden('#preview'))
+  assert(await page.isHidden('#exportReport'))
   assert(await page.isHidden('#processing'))
   await demo('xlsx')
   await waitFor('count','5')
@@ -156,6 +174,19 @@ async function check(page) {
       await waitFor('matches','匹配 1 / 100000')
       await waitFor('rows','00100000')
       assert.equal(await page.locator('#rows tr[data-index]').count(),1)
+      if (format === 'xlsx') {
+        const summary = await report('html')
+        assert(summary.includes('前 50 / 共 100000 项'))
+        assert(summary.includes('价目表'))
+        const exported = await report('json')
+        assert.equal(exported.changes.length,100000)
+        assert.equal(exported.changes.at(-1).sku,'00100000')
+        assert.equal(exported.price_links.length,100000)
+        assert.equal(exported.price_links.at(-1).to_sku,'00000001')
+        assert.equal(exported.other.length,2000)
+        assert.equal(exported.meta.after_sheet,'价目表')
+        console.log('PASS: HTML preview and full 100k JSON independent of active search')
+      }
       await page.click('#resetFilters')
       await waitFor('rows','00000001')
       if (format === 'csv') {

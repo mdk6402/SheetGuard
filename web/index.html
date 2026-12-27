@@ -12,7 +12,7 @@
 </div></header>
 <main>
   <div class="head"><div><h1>价格表复核</h1><div id="tag"></div></div>
-    <div class="actions"><button id="preview" aria-controls="review" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1 8M12 8v5l3 2"/></svg>预览价格修复</button></div>
+    <div class="actions"><button id="preview" aria-controls="review" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 4v6h6M4 10a8.5 8.5 0 1 1 1 8M12 8v5l3 2"/></svg>预览价格修复</button><button id="exportReport" aria-controls="reportDialog" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出复核报告</button></div>
   </div>
   <div class="layout">
     <aside>
@@ -85,6 +85,15 @@
     </section>
   </div>
 </main>
+<dialog id="reportDialog" aria-labelledby="reportTitle" aria-describedby="scope">
+  <h2 id="reportTitle">导出复核报告</h2>
+  <p id="scope">报告基于两份原表，包含全部统计，不受明细筛选影响。</p>
+  <label class="format"><input type="radio" name="reportFormat" id="formatHtml" checked><span>HTML · 阅读与打印<small>包含结论、文件信息和每类前 50 项明细。可用浏览器打印或另存为 PDF。</small></span></label>
+  <label class="format"><input type="radio" name="reportFormat" id="formatJson"><span>JSON · 完整数据<small>包含所有价格变化、其他字段修改、价格去向、同价分组和未比较列。</small></span></label>
+  <p class="privacy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>报告含文件名和业务数据，请妥善保管。</p>
+  <p id="reportStatus" role="status"></p>
+  <div class="pair"><button id="closeReport">取消</button><button id="downloadReport" class="primary">下载报告</button></div>
+</dialog>
 <dialog aria-labelledby="dialogTitle" id="review">
   <h2 id="dialogTitle">预览价格修复</h2>
   <p>以当前表为底稿。仅勾选确认要恢复历史标价的商品，其他字段保持当前值。</p>
@@ -99,5 +108,6 @@
 <script>const samples = /*DATA*/;
 /*VIRTUAL*/
 /*FLOW*/
+/*DOWNLOAD*/
 /*APP*/</script>
 </html>

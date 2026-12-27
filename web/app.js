@@ -49,6 +49,8 @@ function reset(message, error = false) {
   result = null
   $('report').hidden = true
   $('preview').hidden = true
+  $('reportDialog').close()
+  $('exportReport').hidden = true
   $('tag').textContent = '按商品编号比对两版价格，找出需要复核的变化。'
   toggleSetup(true)
   $('empty').hidden = false
@@ -144,6 +146,7 @@ async function run() {
       $('verdict').textContent = '疑似局部' + area.order + '，请复核价格归属'
       $('reason').textContent += ' 最小候选范围为记录 ' + area.first_record + '–' + area.last_record + '（表头为 1）。'
     }
+    $('exportReport').hidden = false
     $('preview').hidden = !result.same_multiset || !result.change_count
     $('total').textContent = result.total
     $('count').textContent = result.change_count
@@ -256,6 +259,7 @@ $('back').onclick = () => { flowPage--; drawFlow() }
 $('next').onclick = () => { flowPage++; drawFlow() }
 $('prices').onclick = () => view('prices')
 $('others').onclick = () => view('others')
+setupReports()
 $('demo').value = 'suspect'
 demo()
 
@@ -314,12 +318,7 @@ $('save').onclick = async () => {
   try {
     const blob = await ask('save',{all:selectAll,selected:[...selected]})
     if (version !== revision || !$('review').open) return
-    const address = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = address
-    link.download = 'SheetGuard-reviewed-' + Date.now() + (excel ? '.xlsx' : '.csv')
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(address),30000)
+    downloadBlob(blob,'SheetGuard-reviewed-' + Date.now() + (excel ? '.xlsx' : '.csv'))
     $('review').close()
   } catch (e) {
     if (version === revision) $('warning').textContent = e.message

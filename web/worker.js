@@ -26,7 +26,8 @@ const stages = [
   '读取历史标价','读取当前标价','按主键匹配商品','核对金额及出现次数',
   '检查价格归属与排序','核对其他字段','匹配错位金额','汇总复核结果'
 ]
-async function handle({id, op, files, sheets, key, price, selected, all, kind, start, count, query='', rule=''}) {
+let reviewSummary
+async function handle({id, op, meta, format, files, sheets, key, price, selected, all, kind, start, count, query='', rule=''}) {
   function progress(label,value) {
     self.postMessage({id,progress:{label,value}})
   }
@@ -37,6 +38,7 @@ async function handle({id, op, files, sheets, key, price, selected, all, kind, s
     update(0)
     return update
   }
+  if (['load','choose','analyze'].includes(op)) reviewSummary = null
   switch (op) {
     case 'load': return [
       await load(files[0],0,part(0,'读取历史表')),
@@ -48,10 +50,12 @@ async function handle({id, op, files, sheets, key, price, selected, all, kind, s
       const result = decode(self.engine.analyze(key,price,
         step => progress(stages[step],Math.floor(100*step/stages.length))))
       result.fields = decode(self.engine.filterRows('fields','',''))
+      reviewSummary = result
       return result
     }
     case 'filter': return decode(self.engine.filterRows(kind,query,rule))
     case 'range': return decode(self.engine.range(kind,start,count))
+    case 'report': return reportBlob(reviewSummary,meta,format,progress)
     case 'save': {
       const copy = decode(self.engine.save(selected,!!all))
       if (copy.xlsx) {

@@ -196,3 +196,17 @@ b{font-size:clamp(18px,5.4vw,24px)}
   .searchBox{flex-basis:100%}
   .filterLine select{flex:1;min-width:0}
 }
+
+#exportReport{background:var(--green);border-color:var(--green);color:#fff}
+#exportReport:hover{background:#065b46}
+#reportDialog{width:min(470px,94%);max-height:92vh;border:none;border-radius:16px;padding:24px;color:var(--ink)}
+#reportDialog::backdrop{background:#0e271f94}
+#scope,.privacy{color:var(--muted);margin:10px 0 16px;font-size:13px}
+.format{border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;align-items:start;gap:10px;margin:10px 0;cursor:pointer;font-weight:600}
+.format:has(input:checked){background:var(--tint);border-color:#439879;color:#07573f}
+.format input{accent-color:var(--green);width:16px;height:16px;flex:none}
+.format small{display:block;margin-top:4px;font-weight:400;line-height:1.65}
+.privacy{display:flex;gap:6px;align-items:center;margin-top:16px}
+#reportStatus{color:#8b4306;font-size:13px}
+#reportDialog .pair{justify-content:flex-end;margin-top:18px}
+#downloadReport{margin:0;width:auto;padding:10px 22px}

@@ -221,8 +221,36 @@ test('offline worker keeps parsed workbooks and rejects stale exports', async t 
   assert.equal(await call('filter',{kind:'others',query:'包装',rule:'备注'}),1)
   assert.equal((await call('range',{kind:'filtered-others',start:0,count:20}))[0].sku,'S06')
   assert.equal((await call('range',{kind:'prices',start:0,count:20})).length,5)
+  const meta = {source:'合成样例',key:'SKU',price:'标价_元',before:'old.csv',
+    before_sheet:'',after:'<img src=x>.xlsx',after_sheet:'价目表',verdict:'复核',reason:'请复核'}
+  const json = await call('report',{format:'json',meta})
+  const {meta:info,...payload} = JSON.parse(await json.text())
+  assert.deepEqual(payload,run(base,fixture('suspect.csv')))
+  assert.equal(info.after_sheet,'价目表')
+  const rendered = await (await call('report',{format:'html',meta})).text()
+  assert(rendered.includes('&lt;img src=x&gt;.xlsx'))
+  assert(!rendered.includes('<img'))
+  assert(rendered.includes('换包装') && rendered.includes('S01'))
   const copy = await call('save',{selected:['S01']})
   assert.equal(Buffer.from(await copy.arrayBuffer()).toString('ascii',0,2),'PK')
   await call('choose',{sheets:['','调价记录']},/公式/)
   await call('save',{selected:['S01']},/重新复核/)
+  await call('report',{format:'json',meta},/重新复核/)
+  async function csvReport(a,b,format) {
+    await call('load',{files:[a,b].map((data,i)=>({name:i+'.csv',bytes:Buffer.from(data)}))})
+    await call('choose',{sheets:['','']})
+    await call('analyze',{key:'SKU',price:'标价_元'})
+    return (await call('report',{format,meta})).text()
+  }
+  const unsafe = '<script>alert(1)</script>'
+  const escaped = await csvReport('SKU,标价_元,备注\n001,1,a','SKU,标价_元,备注\n001,2,'+unsafe,'html')
+  assert(escaped.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
+  assert(!escaped.includes(unsafe))
+  const duplicate = JSON.parse(await csvReport(...['before','after'].map(id =>
+    readFileSync(fixture('duplicate-price-'+id+'.csv'),'utf8')),'json'))
+  assert.deepEqual(duplicate.ambiguous_prices,expected['duplicate-price-after.csv'].ambiguous_prices)
+  const same = 'SKU,标价_元\n001,1'
+  const ok = JSON.parse(await csvReport(same,same,'json'))
+  assert.deepEqual(ok.changes,[])
+  assert.equal(ok.status,'unchanged')
 })
