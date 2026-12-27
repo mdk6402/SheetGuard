@@ -24,12 +24,19 @@ fn compare_tables(
   opts : Options,
   before : String,
   after : String,
+  stage~ : (Int32) -> Unit = fn(_) { () },
 ) -> Comparison raise InputError {
+  stage(0)
   let base = select_prices(a, opts, before)
+  stage(1)
   let now = select_prices(b, opts, after)
+  stage(2)
   let index = align(base, now)
+  stage(3)
   let prices = price_index(base, now)
+  stage(4)
   let report = analyze_aligned(base, now, index, prices, opts.limit)
+  stage(5)
   let skipped = []
   let mut skipped_count = 0
   fn skip(label : String) -> Unit {
@@ -74,12 +81,8 @@ fn compare_tables(
       }
     }
   }
-  {
-    flows: price_links(a, b, opts, base, now, prices),
-    report,
-    other_count,
-    other,
-    skipped_count,
-    skipped,
-  }
+  stage(6)
+  let flows = price_links(a, b, opts, base, now, prices)
+  stage(7)
+  { flows, report, other_count, other, skipped_count, skipped, }
 }

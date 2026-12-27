@@ -34,6 +34,12 @@
       </select></label>
     </aside>
     <section>
+      <div id="processing" hidden>
+        <div class="processTop"><span id="processTitle">准备数据</span><span id="percent">0%</span></div>
+        <h2 id="stage" role="status"></h2>
+        <progress id="progress" max="100" value="0" aria-labelledby="processTitle stage"></progress>
+        <div class="processBottom"><p>根据处理阶段和解析位置估算，文件始终留在本机。</p><button id="stop">取消并清空</button></div>
+      </div>
       <div id="empty" role="status">请选择两份文件，或加载样例。</div>
       <div id="report" hidden>
         <div class="banner" id="banner"><div id="tag"></div><h2 id="verdict" aria-live="polite"></h2><p id="reason"></p></div>

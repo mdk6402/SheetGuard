@@ -16,6 +16,10 @@ function startWorker() {
   worker.onmessage = ({data}) => {
     const request = pending.get(data.id)
     if (!request) return
+    if (data.progress) {
+      request.onProgress?.(data.progress)
+      return
+    }
     pending.delete(data.id)
     if (data.error) request.reject(Error(data.error))
     else request.resolve(data.value)
@@ -27,11 +31,11 @@ function startWorker() {
     reset('后台处理异常，请重新选择文件或样例。',true)
   }
 }
-function ask(op, args = {}) {
+function ask(op, args = {}, onProgress) {
   return new Promise((resolve,reject) => {
     if (!worker) throw Error('请重新选择文件或样例。')
     const id = ++requestId
     worker.postMessage({id,op,...args})
-    pending.set(id,{resolve,reject})
+    pending.set(id,{resolve,reject,onProgress})
   })
 }

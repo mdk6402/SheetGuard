@@ -1,12 +1,23 @@
 ///|
 /// Scan UTF-16 boundaries for ASCII delimiters. Slice a field just once unless
 /// doubled quotes need unescaping. Quoted newlines remain part of the field.
-fn parse_csv(text : String, name : String) -> Table raise InputError {
+fn parse_csv(
+  text : String,
+  name : String,
+  progress~ : (Int32) -> Unit = fn(_) { () },
+) -> Table raise InputError {
   let records : Array[Array[String]] = []
   let mut row : Array[String] = []
   let end = text.length()
   let mut i = if text.has_prefix("\uFEFF") { 1 } else { 0 }
+  // Report input position at field boundaries, at most once per percent.
+  let step = end / 100 + 1
+  let mut checkpoint = step
   while i < end {
+    if i >= checkpoint {
+      progress(i / step)
+      checkpoint = (i / step + 1) * step
+    }
     if row.is_empty() && (text[i] == 13 || text[i] == 10) {
       i += 1
       continue

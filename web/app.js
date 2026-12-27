@@ -9,7 +9,27 @@ const verdicts = {
   permutation: '价格归属发生变化，请复核',
   sorted_permutation: '疑似单列排序，请复核价格归属'
 }
+function showProgress(title,label,value) {
+  $('processing').hidden = false
+  $('empty').hidden = true
+  $('processTitle').textContent = title
+  if ($('stage').textContent !== label) $('stage').textContent = label
+  $('progress').value = value
+  $('percent').textContent = value + '%'
+}
+// A new file pair or analysis invalidates all queued progress events.
+function track(version,title,from=0,to=100) {
+  return ({label,value}) => {
+    if (version === revision) showProgress(title,label,from+Math.floor((to-from)*value/100))
+  }
+}
+function finishProgress() {
+  $('progress').value = 100
+  $('percent').textContent = '100%'
+  $('processing').hidden = true
+}
 function reset(message, error = false) {
+  $('processing').hidden = true
   for (const id of ['historical','tracks','present','flowHint','ambiguous']) $(id).replaceChildren()
   details.clear()
   $('cols').replaceChildren()
@@ -40,14 +60,19 @@ function renderRows() {
 async function run() {
   const version = ++revision
   busy(true)
-  reset('正在后台复核价格与其他字段…')
+  reset('')
+  const started = performance.now()
+  showProgress('分析数据','准备复核',0)
   try {
-    const data = await ask('analyze',{key:$('key').value,price:$('price').value})
+    const data = await ask('analyze',{key:$('key').value,price:$('price').value},track(version,'分析数据'))
     if (version !== revision) return
+    finishProgress()
+    const seconds = (performance.now()-started)/1000
     result = data
     $('report').hidden = false
     $('empty').hidden = true
-    $('tag').textContent = ($('demo').value ? '合成样例' : '本地文件') + '  /  复核结果'
+    $('tag').textContent = ($('demo').value ? '合成样例' : '本地文件') + '  /  复核完成 · 分析用时 ' +
+      (seconds < 0.01 ? '不足 0.01' : seconds.toFixed(2)) + ' 秒'
     $('banner').dataset.status = result.status
     $('verdict').textContent = verdicts[result.status]
     $('reason').textContent = '价格及出现次数' + (result.same_multiset ? '一致' : '不同') +
@@ -91,15 +116,17 @@ function prepare([old, headers]) {
   reset('请确认主键与价格列后开始复核。')
 }
 const fileIds = ['old','current']
-async function chooseSheets(auto = false) {
+async function chooseSheets(auto = false, from = 0) {
   const version = ++revision
   clearFields()
   busy(true)
-  reset('正在后台解析工作表…')
+  reset('')
+  showProgress('准备数据','解析工作表',from)
   try {
-    const headers = await ask('choose',{sheets:fileIds.map(id => $(id+'Sheet').value)})
+    const headers = await ask('choose',{sheets:fileIds.map(id => $(id+'Sheet').value)},track(version,'准备数据',from))
     if (version !== revision) return
     prepare(headers)
+    finishProgress()
     if (auto) await run()
   } catch (e) {
     if (version === revision) reset(e.message,true)
@@ -119,10 +146,13 @@ async function loadFiles(files, auto) {
   }
   busy(true)
   if (!files.every(Boolean)) return reset('请选择两份文件，或加载样例。')
-  reset('正在后台读取文件…')
+  reset('')
+  showProgress('准备数据','打开本地文件',0)
+  // CSV is parsed while loading. XLSX is parsed after choosing the sheet.
+  const share = files.reduce((sum,file) => sum + (/\.xlsx$/i.test(file.name) ? 10 : 45),0)
   try {
     startWorker()
-    const names = await ask('load',{files})
+    const names = await ask('load',{files},track(version,'准备数据',0,share))
     if (version !== revision) return
     excel = !!names[1].length
     names.forEach((list,i) => {
@@ -130,7 +160,7 @@ async function loadFiles(files, auto) {
       $(id+'SheetBox').hidden = !list.length
       for (const name of list) $(id+'Sheet').add(new Option(name,name))
     })
-    await chooseSheets(auto)
+    await chooseSheets(auto,share)
   } catch (e) {
     if (version === revision) {
       stopWorker()
@@ -154,7 +184,7 @@ function demo() {
 }
 $('old').onchange = $('current').onchange = loadLocal
 $('key').onchange = $('price').onchange = () => reset('列名已更新，请重新复核。')
-$('clear').onclick = () => { $('demo').value = ''; demo() }
+$('stop').onclick = $('clear').onclick = () => { $('demo').value = ''; demo() }
 $('run').onclick = run
 $('demo').onchange = demo
 $('flow').onclick = () => view('flow')

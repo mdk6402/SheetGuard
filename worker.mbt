@@ -2,9 +2,9 @@
 /// Keep the original parsed data in the dedicated worker. Only small JSON
 /// replies cross the bridge during review, never an entire worksheet.
 extern "js" fn install_worker(
-  load : (Int32, Bytes, String, String) -> String,
-  choose : (Int32, String) -> String,
-  analyze : (String, String) -> String,
+  load : (Int32, Bytes, String, String, (Int32) -> Unit) -> String,
+  choose : (Int32, String, (Int32) -> Unit) -> String,
+  analyze : (String, String, (Int32) -> Unit) -> String,
   range : (String, Int32, Int32) -> String,
   export_copy : (FixedArray[String], Bool) -> String,
 ) -> Bool =
@@ -21,7 +21,13 @@ fn register_worker() -> Bool {
   let sheets = ["", ""]
   let mut reviewed : (Options, Comparison)? = None
 
-  fn load(i : Int32, bytes : Bytes, text : String, label : String) -> String {
+  fn load(
+    i : Int32,
+    bytes : Bytes,
+    text : String,
+    label : String,
+    progress : (Int32) -> Unit,
+  ) -> String {
     reviewed = None
     books[i] = None
     tables[i] = None
@@ -31,7 +37,7 @@ fn register_worker() -> Bool {
         books[i] = Some(book)
         @json.to_json(book.names).stringify()
       } else {
-        tables[i] = Some(parse_csv(text, label))
+        tables[i] = Some(parse_csv(text, label, progress~))
         "[]"
       }
     } catch {
@@ -39,12 +45,12 @@ fn register_worker() -> Bool {
     }
   }
 
-  fn choose(i : Int32, name : String) -> String {
+  fn choose(i : Int32, name : String, progress : (Int32) -> Unit) -> String {
     reviewed = None
     try {
       if books[i] is Some(book) && (sheets[i] != name || tables[i] is None) {
         tables[i] = None
-        tables[i] = Some(read_sheet(book, name).table)
+        tables[i] = Some(read_sheet(book, name, progress~).table)
         sheets[i] = name
       }
       guard tables[i] is Some(table) else {
@@ -56,7 +62,7 @@ fn register_worker() -> Bool {
     }
   }
 
-  fn analyze(key : String, price : String) -> String {
+  fn analyze(key : String, price : String, stage : (Int32) -> Unit) -> String {
     reviewed = None
     guard tables[0] is Some(a) && tables[1] is Some(b) else {
       return web_error("请先选择两份表格")
@@ -65,7 +71,7 @@ fn register_worker() -> Bool {
       // Keep the review in the worker. CLI and legacy bridge limits are unchanged.
       let flags = options(["--key", key, "--price", price][:])
       let opts = { ..flags, limit: 2147483647, }
-      let diff = compare_tables(a, b, opts, "历史表", "当前表")
+      let diff = compare_tables(a, b, opts, "历史表", "当前表", stage~)
       reviewed = Some((opts, diff))
       report_json(diff, compact=true).stringify()
     } catch {

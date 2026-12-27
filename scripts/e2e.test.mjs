@@ -177,9 +177,25 @@ test('offline worker keeps parsed workbooks and rejects stale exports', async t 
   t.after(() => worker.terminate())
   let id = 0
   async function call(op,args={},error) {
+    const steps = []
+    let response
+    const timeout = AbortSignal.timeout(10000)
     worker.postMessage({id:++id,op,...args})
-    const [response] = await once(worker,'message',{signal:AbortSignal.timeout(10000)})
-    assert.equal(response.id,id)
+    do {
+      response = (await once(worker,'message',{signal:timeout}))[0]
+      assert.equal(response.id,id)
+      if (response.progress) {
+        const {value,label} = response.progress
+        assert(value >= (steps.at(-1)?.value ?? 0) && value < 100)
+        assert(label)
+        steps.push({value,label})
+      }
+    } while (response.progress)
+    if (!error && ['load','choose','analyze'].includes(op)) {
+      assert.equal(steps[0].value,0)
+      assert(steps.at(-1).value >= 50)
+      if (op === 'analyze') assert.equal(steps.at(-1).label,'汇总复核结果')
+    }
     if (error) assert.match(response.error,error)
     else assert.equal(response.error,undefined)
     return response.value

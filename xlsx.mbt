@@ -182,6 +182,7 @@ fn read_sheet(
   book : Workbook,
   name : String,
   repair_column~ : String = "",
+  progress~ : (Int32) -> Unit = fn(_) { () },
 ) -> Worksheet raise InputError {
   let chosen = if name == "" && book.names.length() == 1 {
     book.names[0]
@@ -207,7 +208,13 @@ fn read_sheet(
   let price_cells : Array[Element?] = []
   let mut price_index = -1
   let mut previous = 0
+  let step = xml.length() / 100 + 1
+  let mut checkpoint = step
   fn accept_row(row : Element) -> Unit raise InputError {
+    if row.end >= checkpoint {
+      progress(row.end / step)
+      checkpoint = (row.end / step + 1) * step
+    }
     let rownum = if row.attr("r") == "" {
       previous + 1
     } else {

@@ -27,6 +27,7 @@ async function check(page) {
   assert.equal(await page.locator('#tracks path').count(),5)
   await demo('duplicate-key')
   await waitFor('empty','重复')
+  assert(await page.isHidden('#processing'))
   await demo('xlsx')
   await waitFor('count','5')
   await page.selectOption('#currentSheet','调价记录')
@@ -71,10 +72,35 @@ async function check(page) {
       await page.click('#clear')
       await page.setInputFiles('#old',input('before'))
       const start = Date.now()
-      await page.evaluate(() => { window.framesSeen = 0 })
+      await page.evaluate(() => {
+        window.framesSeen = 0
+        window.historyOfProgress = []
+        window.observer?.disconnect()
+        const bar = document.getElementById('progress')
+        window.observer = new MutationObserver(() => {
+          window.historyOfProgress.push({
+            title:document.getElementById('processTitle').textContent,
+            label:document.getElementById('stage').textContent,
+            value:bar.value
+          })
+        })
+        window.observer.observe(bar,{attributes:true,attributeFilter:['value']})
+      })
       await page.setInputFiles('#current',input('after'))
       await page.click('#run',{timeout:60000})
       await waitFor('count','100000')
+      const events = await page.evaluate(() => window.historyOfProgress)
+      for (const title of ['准备数据','分析数据']) {
+        const values = events.filter(x=>x.title===title).map(x=>x.value)
+        assert.equal(values[0],0)
+        assert.equal(values.at(-1),100)
+        assert.deepEqual(values,[...values].sort((a,b)=>a-b))
+        assert(new Set(values).size >= (title === '准备数据' ? 20 : 7))
+      }
+      assert(events.some(x=>x.label==='按主键匹配商品'))
+      assert(events.some(x=>x.label==='核对其他字段'))
+      assert(await page.isHidden('#processing'))
+      await waitFor('tag','分析用时')
       const frames = await page.evaluate(() => window.framesSeen)
       assert(frames > 2)
       assert.equal(await page.textContent('#edits'),'2000')
@@ -119,13 +145,21 @@ async function check(page) {
       } else await page.click('#cancel')
       console.log('PASS: bounded DOM, last price and edit, selection across windows')
     }
-    await page.click('#run')
     await page.click('#clear')
+    await page.setInputFiles('#old',file('_build/bench/100000-before.xlsx'))
+    await page.setInputFiles('#current',file('_build/bench/100000-after.xlsx'))
+    await page.waitForFunction(() => {
+      const bar = document.getElementById('progress')
+      return bar.getClientRects().length && bar.value >= 25 && bar.value < 100
+    })
+    await page.click('#stop')
     await waitFor('empty','请选择两份')
+    assert(await page.isHidden('#processing'))
+    assert(await page.isDisabled('#run'))
     await demo('real-edit')
     await waitFor('count','1')
     assert.equal(await page.textContent('#total'),'6')
-    console.log('PASS: replace a running task')
+    console.log('PASS: progress stages, cancellation and replacement')
   }
   assert.deepEqual(issues,[])
 }
