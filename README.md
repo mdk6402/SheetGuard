@@ -6,6 +6,14 @@
 
 MoonBit 命令行工具只读检查两份本地 CSV 或 XLSX。离线网页还可在人工确认后导出修复副本。两种方式都不会改写原文件。
 
+## 评审入口
+
+[65 秒操作视频](https://github.com/mdk6402/SheetGuard/raw/refs/heads/main/docs/SheetGuard-demo.mp4) / [三分钟演示](docs/DEMO.md) / [实现、同类项目与 AI 使用说明](docs/ENGINEERING.md) / [更新记录](CHANGELOG.md) / [基准测试](benchmarks/README.md)
+
+[GitHub Actions](https://github.com/mdk6402/SheetGuard/actions/workflows/check.yml) 成功运行后，可在本次运行的 Artifacts 区下载 SheetGuard-offline。解压后双击 SheetGuard.html，无需启动服务器。也可以按下文从源码构建。
+
+![从电脑包到收纳包的 69 元价格连线](docs/images/flow.png)
+
 ## 快速体验
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/) 和 Node.js 24，在仓库根目录执行以下命令。默认构建目标是 JavaScript。
@@ -63,6 +71,8 @@ node scripts/build-web.mjs
 在“价格变化”和“其他修改”中搜索商品编号、商品名、历史值或当前值。支持部分匹配，英文字母不区分大小写。商品名从两版的“商品”“商品名称”“品名”或“Product”列读取。价格可按上涨或下降筛选，其他修改可按字段筛选。关键词和下拉条件同时生效，范围覆盖该类全部明细。
 
 切换两个明细标签时保留关键词，点击“重置”清除条件。筛选不改变汇总数字、价格错位图或修复范围。修复预览始终展示全部价格变化，默认不勾选。
+
+需要分发离线包时，再运行 `node scripts/bundle.mjs`。脚本打印新建的输出目录，内含网页、合成样表与许可证。
 
 ### 价格错位图
 

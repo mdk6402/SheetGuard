@@ -33,3 +33,14 @@ jobs:
           moon build --release --target js --deny-warn
           node scripts/build-web.mjs
           node --test scripts/e2e.test.mjs
+      - name: Package the source and standalone reviewer
+        id: bundle
+        run: |
+          moon package --list
+          echo "folder=$(node scripts/bundle.mjs)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SheetGuard-offline
+          path: ${{ steps.bundle.outputs.folder }}
+          if-no-files-found: error
+          retention-days: 30

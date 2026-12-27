@@ -1,0 +1,14 @@
+# Local planning files and internal validation material are not part of a release.
+/ROADMAP.md
+/private/
+/AGENTS.md
+/.env*
+*.docx
+*.log
+*.mp4
+*.webm
+!/.moonignore
+!/.node-version
+!/.github/
+!/.github/workflows/
+!/.github/workflows/check.yml

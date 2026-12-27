@@ -1,4 +1,4 @@
-name = "Ksuserkqy/sheetguard"
+name = "mdk6402/sheetguard"
 
 version = "0.1.0"
 
